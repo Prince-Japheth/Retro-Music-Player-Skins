@@ -60,6 +60,10 @@ fun DeviceBox(content: @Composable DeviceScope.() -> Unit) {
 @androidx.compose.runtime.Composable
 fun DeviceScope.ArtTapZone(env: SkinEnv, rect: () -> Rect?) {
     val r by androidx.compose.runtime.rememberUpdatedState(rect)
+    // keep the host informed of where the art is (it can move: layout, song changes)
+    androidx.compose.runtime.LaunchedEffect(env) {
+        while (true) { env.onArtAnchor(r()); kotlinx.coroutines.delay(500) }
+    }
     androidx.compose.foundation.layout.Box(
         Modifier.at(Rect(0f, 0f, w, h)).pointerInput(env.actions) {
             detectTapGestures { p -> if (r()?.contains(p) == true) env.actions.toggleRawArt() }

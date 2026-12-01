@@ -12,7 +12,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -86,6 +88,10 @@ import com.retrodeck.app.ui.skins.Txt
 import com.retrodeck.app.ui.skins.VARIANT_CUSTOM
 import com.retrodeck.app.ui.skins.VARIANT_DYNAMIC
 import com.retrodeck.app.ui.skins.resolveBodyColor
+import com.retrodeck.app.ui.skins.drawTips
+import com.retrodeck.app.ui.render.Align
+import com.retrodeck.app.ui.render.Faces
+import com.retrodeck.app.ui.render.text
 
 @Composable
 fun PlayerScreen(
@@ -103,6 +109,7 @@ fun PlayerScreen(
     val context = LocalContext.current
     var pickerOpen by rememberSaveable { mutableStateOf(false) }
     var menuAnchor by remember { mutableStateOf<Rect?>(null) }
+    var artAnchor by remember { mutableStateOf<Rect?>(null) }
     val flags by SkinPrefs.flags.collectAsState()
     val skin = SkinCatalog.byId(skinId)
     val actions = remember(context) {
@@ -138,6 +145,7 @@ fun PlayerScreen(
                     custom = resolveBodyColor(v, customs[s.id], np.art),
                     rawArt = "raw_${s.id}" in flags,
                     onMenuAnchor = { if (s.id == skinId) menuAnchor = it },
+                    onArtAnchor = { if (s.id == skinId && it != artAnchor) artAnchor = it },
                 ),
             )
         }
@@ -151,7 +159,11 @@ fun PlayerScreen(
             onAllow = { SkinPrefs.setFlag("asked_audio", true); onRequestAudio() },
             onSkip = { SkinPrefs.setFlag("asked_audio", true) },
         )
-        "tips_${skin.id}" !in flags && skin.tips.isNotEmpty() -> TipsOverlay(skin, menuAnchor) { SkinPrefs.setFlag("tips_${skin.id}", true) }
+        "tips_${skin.id}" !in flags && skin.tips.isNotEmpty() -> {
+            val v = variants[skin.id] ?: 0
+            val body = resolveBodyColor(v, customs[skin.id], np.art) ?: skin.variants[v.mod(skin.variants.size)].swatch
+            TipsOverlay(skin, body, menuAnchor, artAnchor.takeIf { np.art != null }) { SkinPrefs.setFlag("tips_${skin.id}", true) }
+        }
     }
 
     AnimatedVisibility(pickerOpen, enter = fadeIn() + slideInVertically { it / 3 }, exit = fadeOut() + slideOutVertically { it / 3 }) {
@@ -243,58 +255,57 @@ private fun AudioPrompt(onAllow: () -> Unit, onSkip: () -> Unit) = Card {
     SecondaryButton("Not now", onSkip)
 }
 
-/** First visit to a skin: what its controls do, styled like the device, with a ring around its theme-menu control. */
+/**
+ * First visit to a skin: its tips, drawn as a real piece of the device (its plastic, screen and button),
+ * with spotlights on the theme-menu control and on the tappable album art.
+ */
 @Composable
-private fun TipsOverlay(skin: Skin, anchor: Rect?, onDone: () -> Unit) {
-    val st = skin.tipStyle
+private fun TipsOverlay(skin: Skin, body: Color, anchor: Rect?, art: Rect?, onDone: () -> Unit) {
+    val look = skin.tipLook ?: com.retrodeck.app.ui.skins.TipLooks.ClickPod
     val pulse by rememberInfiniteTransition(label = "pulse").animateFloat(0f, 1f, infiniteRepeatable(tween(1100), RepeatMode.Restart), label = "p")
     val density = LocalDensity.current
+    val ringColor = Color(0xFFFFB13B)
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
             .clickable(remember { MutableInteractionSource() }, null) {}
             .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
             .drawBehind {
-                drawRect(Color.Black.copy(alpha = 0.7f))
-                anchor?.let { a ->
-                    val r = maxOf(a.width, a.height) * 0.75f + 10f
-                    drawCircle(Color.Black, r, a.center, blendMode = BlendMode.Clear) // spotlight
-                    drawCircle(st.accent, r + 6f, a.center, style = Stroke(4f))
-                    drawCircle(st.accent.copy(alpha = 1f - pulse), r + 6f + pulse * 40f, a.center, style = Stroke(3f))
+                drawRect(Color.Black.copy(alpha = 0.72f))
+                fun spot(a: Rect, label: String) {
+                    val r = maxOf(a.width, a.height) * 0.6f + 12f
+                    drawCircle(Color.Black, r, a.center, blendMode = BlendMode.Clear)
+                    drawCircle(ringColor, r + 6f, a.center, style = Stroke(4f))
+                    drawCircle(ringColor.copy(alpha = 1f - pulse), r + 6f + pulse * 36f, a.center, style = Stroke(3f))
+                    val below = a.center.y + r + 46f < size.height
+                    run {
+                        text(label, a.center.x.coerceIn(80f, size.width - 80f), if (below) a.center.y + r + 40f else a.center.y - r - 18f, 30f, ringColor, Faces.sansBlack, Align.Center, spacing = 0.12f)
+                    }
                 }
+                anchor?.let { spot(it, "THEMES & COLORS") }
+                art?.let { spot(it, "TAP ME: ORIGINAL ART") }
             },
     ) {
-        val anchorInTop = anchor != null && with(density) { anchor.center.y.toDp() } < maxHeight / 2
-        val shape = RoundedCornerShape(st.radius)
-        Column(
+        val widthPx = with(density) { minOf(maxWidth - 40.dp, 440.dp).toPx() }
+        val note = if (anchor != null) "The ringed button opens the theme menu: devices, colors and your home-screen widget." else null
+        val lay = remember(widthPx, skin.id) { com.retrodeck.app.ui.skins.layoutTips(look, skin.name, skin.tips, note, widthPx) }
+        // keep the card away from what it points at (the art first, then the menu control)
+        val target = art ?: anchor
+        val atTop = target != null && with(density) { target.center.y.toDp() } < maxHeight / 2
+        Box(
             Modifier
-                .align(if (anchorInTop) Alignment.BottomCenter else Alignment.TopCenter)
+                .align(if (atTop) Alignment.BottomCenter else Alignment.TopCenter)
                 .safeDrawingPadding()
-                .padding(20.dp)
-                .widthIn(max = 440.dp)
-                .clip(shape)
-                .background(st.card)
-                .border(st.borderWidth, st.border, shape)
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(vertical = 20.dp)
+                .size(with(density) { lay.width.toDp() }, with(density) { lay.height.toDp() }),
         ) {
-            Txt(st.title.ifBlank { skin.name }, TextStyle(color = st.titleInk, fontSize = st.titleSize.sp, fontWeight = FontWeight.Black, fontFamily = st.titleFont), maxLines = 2)
-            if (st.title.isNotBlank()) Txt(skin.name.uppercase(), TextStyle(color = st.ink.copy(alpha = 0.65f), fontSize = 11.sp, fontWeight = FontWeight.Bold, fontFamily = st.font, letterSpacing = 2.sp))
-            skin.tips.forEach { t ->
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Txt(st.bullet, TextStyle(color = st.accent, fontSize = 14.sp, fontFamily = st.font, fontWeight = FontWeight.Bold))
-                    Txt(t, TextStyle(color = st.ink, fontSize = 14.sp, lineHeight = 20.sp, fontFamily = st.font), maxLines = 4)
-                }
-            }
-            if (anchor != null) {
-                Txt("The ringed control opens the theme menu: devices, colors and your home-screen widget.",
-                    TextStyle(color = st.ink, fontSize = 13.sp, lineHeight = 19.sp, fontWeight = FontWeight.Bold, fontFamily = st.font), maxLines = 3)
-            }
-            Spacer(Modifier.height(4.dp))
-            Box(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(st.radius.coerceAtMost(14.dp))).background(st.buttonBg).clickable(onClick = onDone).padding(vertical = 13.dp),
-                contentAlignment = Alignment.Center,
-            ) { Txt(st.button, TextStyle(color = st.buttonInk, fontSize = 16.sp, fontWeight = FontWeight.Black, fontFamily = st.font)) }
+            Canvas(Modifier.fillMaxSize()) { drawTips(look, lay, body) }
+            com.retrodeck.app.ui.render.Pressable(
+                onDone,
+                Modifier
+                    .offset { androidx.compose.ui.unit.IntOffset(lay.button.left.toInt(), lay.button.top.toInt()) }
+                    .size(with(density) { lay.button.width.toDp() }, with(density) { lay.button.height.toDp() }),
+            ) { p -> look.buttonPaint(this, Rect(Offset.Zero, size), p, look.button, body) }
         }
     }
 }

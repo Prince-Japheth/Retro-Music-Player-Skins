@@ -47,6 +47,8 @@ class SkinEnv(
     val rawArt: Boolean = false,
     /** Skins report where their "open the theme menu" control is, for first-visit tips. */
     val onMenuAnchor: (Rect) -> Unit = {},
+    /** Skins report where their tappable album art is (first-visit tips spotlight it). */
+    val onArtAnchor: (Rect?) -> Unit = {},
 )
 
 @Immutable
