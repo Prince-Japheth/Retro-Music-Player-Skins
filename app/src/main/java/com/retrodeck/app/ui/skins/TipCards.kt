@@ -113,7 +113,7 @@ fun layoutTips(look: TipLook, skinName: String, tips: List<String>, note: String
                 }
                 y += size * 0.45f
             }
-            note?.let { n -> wrap(n, cw, size * 0.92f, t.titleFace).forEach { lines += TipLine(it, pad, y + size, size * 0.92f, false, true); y += size * 1.3f } }
+            note?.let { n -> wrap(n, cw, size * 0.92f, Faces.sansBold).forEach { lines += TipLine(it, pad, y + size, size * 0.92f, false, true); y += size * 1.3f } }
         }
     }
     val contentBottom = y + pad * 0.4f

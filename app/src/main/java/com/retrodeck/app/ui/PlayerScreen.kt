@@ -278,9 +278,9 @@ private fun TipsOverlay(skin: Skin, body: Color, anchor: Rect?, art: Rect?, onDo
                     drawCircle(ringColor, r + 6f, a.center, style = Stroke(4f))
                     drawCircle(ringColor.copy(alpha = 1f - pulse), r + 6f + pulse * 36f, a.center, style = Stroke(3f))
                     val below = a.center.y + r + 46f < size.height
-                    run {
-                        text(label, a.center.x.coerceIn(80f, size.width - 80f), if (below) a.center.y + r + 40f else a.center.y - r - 18f, 30f, ringColor, Faces.sansBlack, Align.Center, spacing = 0.12f)
-                    }
+                    // keep the whole label on screen
+                    val half = com.retrodeck.app.ui.render.measureText(label, 30f, Faces.sansBlack, 0.12f) / 2 + 12f
+                    text(label, a.center.x.coerceIn(half, size.width - half), if (below) a.center.y + r + 40f else a.center.y - r - 18f, 30f, ringColor, Faces.sansBlack, Align.Center, spacing = 0.12f)
                 }
                 anchor?.let { spot(it, "THEMES & COLORS") }
                 art?.let { spot(it, "TAP ME: ORIGINAL ART") }
@@ -289,9 +289,15 @@ private fun TipsOverlay(skin: Skin, body: Color, anchor: Rect?, art: Rect?, onDo
         val widthPx = with(density) { minOf(maxWidth - 40.dp, 440.dp).toPx() }
         val note = if (anchor != null) "The ringed button opens the theme menu: devices, colors and your home-screen widget." else null
         val lay = remember(widthPx, skin.id) { com.retrodeck.app.ui.skins.layoutTips(look, skin.name, skin.tips, note, widthPx) }
-        // keep the card away from what it points at (the art first, then the menu control)
-        val target = art ?: anchor
-        val atTop = target != null && with(density) { target.center.y.toDp() } < maxHeight / 2
+        // put the card top or bottom, whichever covers less of the spotlights (art + menu control)
+        val hPx = with(density) { maxHeight.toPx() }
+        val margin = with(density) { 20.dp.toPx() }
+        fun covered(top: Float): Float = listOfNotNull(art, anchor).sumOf { a ->
+            val r = a.inflate(maxOf(a.width, a.height) * 0.3f + 40f)
+            val ov = minOf(r.bottom, top + lay.height) - maxOf(r.top, top)
+            ov.coerceAtLeast(0f).toDouble() * r.width
+        }.toFloat()
+        val atTop = covered(hPx - margin - lay.height) <= covered(margin)
         Box(
             Modifier
                 .align(if (atTop) Alignment.BottomCenter else Alignment.TopCenter)

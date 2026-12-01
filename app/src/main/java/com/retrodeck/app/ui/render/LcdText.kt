@@ -121,6 +121,9 @@ object PixelFont {
                     ch == '“' || ch == '”' -> append('"')
                     ch == '–' || ch == '—' -> append('-')
                     ch == '…' -> append("...")
+                    ch == '·' || ch == '•' -> append('-')
+                    ch == '▶' || ch == '►' -> append('>')
+                    ch == '◀' || ch == '◄' -> append('<')
                     else -> append('?')
                 }
             }
