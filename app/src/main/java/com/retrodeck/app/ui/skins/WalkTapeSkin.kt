@@ -397,7 +397,7 @@ private fun DrawScope.drawWtWidget(f: WidgetFrame) {
         val br = pr.right - com.retrodeck.app.ui.render.measureText("00:00", ts, Faces.mono) - pr.height * 0.4f
         val groove = rrect(Rect(bl, pr.center.y - pr.height * 0.18f, br, pr.center.y + pr.height * 0.18f), pr.height * 0.18f)
         drawPath(groove, Color(0xFF0E0E10))
-        com.retrodeck.app.ui.render.innerShadow(groove, blur = 3f, dy = 2f)
+        innerShadow(groove, blur = 3f, dy = 2f)
         val fw = (br - bl) * f.np.progress()
         if (fw > 1f) drawPath(rrect(Rect(bl, pr.center.y - pr.height * 0.14f, bl + fw, pr.center.y + pr.height * 0.14f), pr.height * 0.14f),
             Brush.verticalGradient(listOf(Orange.lighten(0.3f), Orange, Orange.darken(0.3f)), pr.center.y - pr.height * 0.14f, pr.center.y + pr.height * 0.14f))

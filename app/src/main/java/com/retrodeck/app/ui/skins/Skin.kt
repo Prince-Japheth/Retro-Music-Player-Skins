@@ -150,7 +150,7 @@ class TipStyle(
 ) {
     companion object {
         private fun solid(c: Color) = androidx.compose.ui.graphics.SolidColor(c)
-        private fun v(vararg c: Color) = androidx.compose.ui.graphics.Brush.verticalGradient(c.toList())
+        private fun v(a: Color, b: Color) = androidx.compose.ui.graphics.Brush.verticalGradient(listOf(a, b))
         private val Mono = androidx.compose.ui.text.font.FontFamily.Monospace
         private val Serif = androidx.compose.ui.text.font.FontFamily.Serif
         private val Sans = androidx.compose.ui.text.font.FontFamily.SansSerif

@@ -5,6 +5,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -112,13 +113,12 @@ private fun DailySpinDevice(env: SkinEnv) {
     val lyrics by com.retrodeck.app.media.LyricsRepository.state.collectAsState()
     val geo = remember { PageGeometry() }
     // No lyrics for this song (or it's instrumental)? Print the regular paper instead, with a short note.
-    val Status = com.retrodeck.app.media.LyricsRepository.Status
     val thisSong = lyrics.key == com.retrodeck.app.media.LyricsRepository.keyOf(np.title, np.artist)
-    val noWords = thisSong && (lyrics.status == Status.Missing || lyrics.status == Status.Instrumental)
+    val noWords = thisSong && (lyrics.status == com.retrodeck.app.media.LyricsRepository.Status.Missing || lyrics.status == com.retrodeck.app.media.LyricsRepository.Status.Instrumental)
     val printLyrics = lyricsMode && !noWords
     val note = when {
         !lyricsMode || !noWords -> ""
-        lyrics.status == Status.Instrumental -> "[EDITOR'S NOTE: This one has no words, so the presses ran the news instead.] "
+        lyrics.status == com.retrodeck.app.media.LyricsRepository.Status.Instrumental -> "[EDITOR'S NOTE: This one has no words, so the presses ran the news instead.] "
         else -> "[EDITOR'S NOTE: No lyrics on file for this one, so the presses ran the news instead.] "
     }
     DeviceBox {
@@ -467,7 +467,7 @@ private fun DrawScope.drawDsWidget(f: WidgetFrame) {
     // reading time = song progress
     if (np.hasTrack) {
         val pr = Rect(s.left, s.bottom + u * 0.015f, s.right, f.geo.buttons[0].top - u * 0.02f)
-        androidx.compose.ui.graphics.drawscope.translate(pr.left, pr.top) { drawIntoLcd(pr.size) { drawReadingTime(np, np.livePosition()) } }
+        translate(pr.left, pr.top) { drawIntoLcd(pr.size) { drawReadingTime(np, np.livePosition()) } }
     }
     val labels = listOf("◀ PREV.", if (np.isPlaying) "STOP PRESSES" else "START PRESSES", "NEXT ▶")
     f.geo.buttons.forEachIndexed { i, r ->
