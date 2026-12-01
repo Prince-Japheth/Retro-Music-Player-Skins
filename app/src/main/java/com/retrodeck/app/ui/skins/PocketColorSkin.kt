@@ -134,7 +134,7 @@ val PocketColorSkin = Skin(
     device = { env -> PocketColorDevice(env) },
     widgetLayout = { w, h -> pcWidgetGeo(w, h) },
     widget = { f -> drawPcWidget(f) },
-    tipStyle = TipStyle.PocketColor,
+    tipLook = TipLooks.PocketColor,
     tips = listOf(
         "A plays / pauses. B toggles shuffle. START cycles repeat (off, all, one).",
         "D-pad: left / right skip songs, up / down change volume.",

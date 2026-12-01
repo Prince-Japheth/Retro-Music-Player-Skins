@@ -117,7 +117,7 @@ val AnalogWoodSkin = Skin(
     device = { env -> AnalogWoodDevice(env) },
     widgetLayout = { w, h -> awWidgetGeo(w, h) },
     widget = { f -> drawAwWidget(f) },
-    tipStyle = TipStyle.AnalogWood,
+    tipLook = TipLooks.AnalogWood,
     tips = listOf(
         "Toggles: ◀◀ PLAY ▶▶ skip and play; SHUFFLE and REPEAT light lamps in the dial; SKINS opens themes.",
         "Turn VOLUME for volume. Turn TUNING to scrub through the song; the dial needle shows where you are.",

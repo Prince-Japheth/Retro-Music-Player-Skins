@@ -119,7 +119,7 @@ val StreetBoxSkin = Skin(
         WidgetAnim({ g, _, _ -> val d = g.screen; Rect(d.left, d.top + d.height * 0.3f, d.right, d.bottom) }, frames = 6, dt = 0.085f),
         WidgetAnim({ g, _, _ -> val d = g.screen; Rect(d.left, d.top, d.right, d.top + d.height * 0.3f) }, frames = 24, dt = 0f),
     ),
-    tipStyle = TipStyle.StreetBox,
+    tipLook = TipLooks.StreetBox,
     tips = listOf(
         "Top keys: REW, PLAY, F.FWD, STOP and volume.",
         "SHUFFLE and REPEAT light up when on; SKINS opens the theme menu.",

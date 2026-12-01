@@ -116,7 +116,7 @@ val WalkTapeSkin = Skin(
     device = { env -> WalkTapeDevice(env) },
     widgetLayout = { w, h -> wtWidgetGeo(w, h) },
     widget = { f -> drawWtWidget(f) },
-    tipStyle = TipStyle.WalkTape,
+    tipLook = TipLooks.WalkTape,
     tips = listOf(
         "REW / FF skip songs. PLAY stays pressed while playing; STOP pauses.",
         "Slide SHUFFLE and REPEAT to change play mode. Roll the VOL wheel for volume.",

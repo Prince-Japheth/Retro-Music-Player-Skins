@@ -90,7 +90,7 @@ val DailySpinSkin = Skin(
     device = { env -> DailySpinDevice(env) },
     widgetLayout = { w, h -> dsWidgetGeo(w, h) },
     widget = { f -> drawDsWidget(f) },
-    tipStyle = TipStyle.DailySpin,
+    tipLook = TipLooks.DailySpin,
     tips = listOf(
         "Every song gets its own (ridiculous) front page.",
         "PREVIOUS / NEXT EDITION skip songs; STOP THE PRESSES plays and pauses.",

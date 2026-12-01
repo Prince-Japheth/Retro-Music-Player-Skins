@@ -100,7 +100,7 @@ val SpinDiscSkin = Skin(
     device = { env -> SpinDiscDevice(env) },
     widgetLayout = { w, h -> sdWidgetGeo(w, h) },
     widget = { f -> drawSdWidget(f) },
-    tipStyle = TipStyle.SpinDisc,
+    tipLook = TipLooks.SpinDisc,
     tips = listOf(
         "SKIP, STOP and the blue PLAY/PAUSE key work like the real thing. Flip HOLD to lock the keys.",
         "PLAY MODE toggles shuffle; REPEAT cycles repeat. The LCD shows SHUF / RPT.",

@@ -99,7 +99,7 @@ val PocketPetSkin = Skin(
     device = { env -> PocketPetDevice(env) },
     widgetLayout = { w, h -> petWidgetGeo(w, h) },
     widget = { f -> drawPetWidget(f) },
-    tipStyle = TipStyle.PocketPet,
+    tipLook = TipLooks.PocketPet,
     tips = listOf(
         "The three buttons are PREV, PLAY and NEXT.",
         "Tap the printed shuffle and repeat icons above the screen to change play mode.",

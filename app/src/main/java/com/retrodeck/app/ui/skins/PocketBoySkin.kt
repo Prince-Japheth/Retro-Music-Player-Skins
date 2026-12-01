@@ -127,7 +127,7 @@ val PocketBoySkin = Skin(
     device = { env -> PocketBoyDevice(env) },
     widgetLayout = { w, h -> handheldWidgetGeo(w, h) },
     widgetAnim = WidgetAnim({ g, _, _ -> g.screen }, frames = 8, dt = 0.12f),
-    tipStyle = TipStyle.PocketBoy,
+    tipLook = TipLooks.PocketBoy,
     tips = listOf(
         "A plays / pauses. B toggles shuffle. START cycles repeat.",
         "D-pad: left / right skip songs, up / down change volume.",

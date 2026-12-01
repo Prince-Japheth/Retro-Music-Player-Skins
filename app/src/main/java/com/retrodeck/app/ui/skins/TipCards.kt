@@ -1,7 +1,6 @@
 package com.retrodeck.app.ui.skins
 
 import android.graphics.Typeface
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -22,7 +21,6 @@ import com.retrodeck.app.ui.render.domeButton
 import com.retrodeck.app.ui.render.dropShadow
 import com.retrodeck.app.ui.render.glassGlare
 import com.retrodeck.app.ui.render.glow
-import com.retrodeck.app.ui.render.innerShadow
 import com.retrodeck.app.ui.render.lcdGrid
 import com.retrodeck.app.ui.render.lighten
 import com.retrodeck.app.ui.render.measureText
@@ -33,7 +31,6 @@ import com.retrodeck.app.ui.render.rrect
 import com.retrodeck.app.ui.render.rubberPill
 import com.retrodeck.app.ui.render.screw
 import com.retrodeck.app.ui.render.text
-import kotlin.math.min
 import kotlin.random.Random
 
 /**
@@ -182,8 +179,6 @@ private fun DrawScope.wood(r: Rect) {
 // ------------------------------------------------------------------ the looks
 
 object TipLooks {
-    private val Mono = Faces.mono
-
     /** Color handheld: your shell, a dark bezel, and a game-style dialog on the LCD. */
     val PocketColor = TipLook(
         title = "HOW TO PLAY!", button = "OK", accent = Color(0xFF2A58C8), pad = 0.1f, buttonH = 0.2f,
@@ -399,10 +394,4 @@ object TipLooks {
             text(label, r.center.x, r.center.y + r.height * 0.13f, r.height * 0.36f, ink, Faces.serifBold, Align.Center, spacing = 0.1f)
         },
     )
-
-    @Suppress("unused") private val keep = listOf(Mono, CornerRadius.Zero, innerShadowRef)
-    private val innerShadowRef: Any = Unit
 }
-
-@Suppress("unused")
-private fun DrawScope.keepImports(r: Rect) { innerShadow(rrect(r, 1f), blur = 1f); min(1f, 2f) }
