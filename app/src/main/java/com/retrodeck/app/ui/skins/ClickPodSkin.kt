@@ -114,13 +114,19 @@ val ClickPodSkin = Skin(
     device = { env -> ClickPodDevice(env) },
     widgetLayout = { w, h -> podWidgetGeo(w, h) },
     widget = { f -> drawPodWidget(f) },
+    tips = listOf(
+        "Tap ⏮ ⏭ to skip, ▶❚❚ to play / pause. MENU opens themes.",
+        "Drag your thumb around the wheel to scrub through the song.",
+        "Press the center button for Shuffle, again for Repeat, then turn the wheel to change it.",
+        "Tap the cover to show it full screen.",
+    ),
 )
 
 @Composable
 private fun ClickPodDevice(env: SkinEnv) {
     val np = env.np
     val fin = podFinish(env.variant, env.custom)
-    val pos = rememberLivePosition(np)
+    val pos by rememberLivePositionState(np)
     val time = rememberFrameTime()
     val art = rememberArt(np.art)
     val battery = rememberBattery()
@@ -141,9 +147,11 @@ private fun ClickPodDevice(env: SkinEnv) {
             innerShadow(mask, Color.Black.copy(alpha = 0.6f), blur = 4f, dy = 2f)
         }
         Canvas(Modifier.at(L.screen)) {
-            clipRect { drawPodLcd(np, pos, art, time.value, battery.value, panel) }
+            clipRect { drawPodLcd(np, pos, art, time.value, battery.value, panel, env.rawArt) }
             glassGlare(rrect(Rect(Offset.Zero, size), 0f), 1.1f)
         }
+        ArtTapZone(env) { if (env.rawArt) L.screen else { val u = L.screen.width / 320f; Rect(L.screen.left + 12 * u, L.screen.top + 32 * u, L.screen.left + 132 * u, L.screen.top + 152 * u) } }
+        MenuAnchor(env, Rect(L.wheel.center.x - L.wheel.width * 0.14f, L.wheel.top, L.wheel.center.x + L.wheel.width * 0.14f, L.wheel.top + L.wheel.height * 0.2f))
         ClickWheel(
             env, fin, Modifier.at(L.wheel),
             panel = panel,
@@ -274,7 +282,18 @@ private fun DrawScope.skipGlyph(at: Offset, g: Float, color: Color, forward: Boo
 
 private val Blue = Color(0xFF2E7BD6)
 
-fun DrawScope.drawPodLcd(np: NowPlaying, pos: Long, art: ImageBitmap?, timeMs: Long, battery: Battery, panel: Int = Panel.Scrub) {
+fun DrawScope.drawPodLcd(np: NowPlaying, pos: Long, art: ImageBitmap?, timeMs: Long, battery: Battery, panel: Int = Panel.Scrub, fullArt: Boolean = false) {
+    if (fullArt && art != null) {
+        // full-screen cover view, like the real player's album art screen
+        drawRect(Color.Black)
+        val side = size.height
+        drawArt(art, Rect((size.width - side) / 2, 0f, (size.width + side) / 2, side), np.album)
+        val u0 = size.width / 320f
+        drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.75f)), size.height * 0.7f, size.height), Offset(0f, size.height * 0.7f), Size(size.width, size.height * 0.3f))
+        text(np.title, 12 * u0, size.height - 26 * u0, 14 * u0, Color.White, Faces.sansBold, maxWidth = size.width - 24 * u0)
+        text(np.artist, 12 * u0, size.height - 10 * u0, 11 * u0, Color.White.copy(alpha = 0.8f), Faces.sans, maxWidth = size.width - 24 * u0)
+        return
+    }
     val u = size.width / 320f
     val ink = Color(0xFF1A1D22)
     drawRect(Brush.verticalGradient(listOf(Color.White, Color(0xFFEFF1F4))))

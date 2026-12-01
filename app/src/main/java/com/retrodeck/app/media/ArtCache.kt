@@ -35,6 +35,27 @@ object ArtCache {
         return Bitmap.createBitmap(px, size, size, Bitmap.Config.ARGB_8888)
     }
 
+    private var paletteSrc: Bitmap? = null
+    private var paletteOut: Int = 0
+
+    /**
+     * A body color taken from the album art (Material "Palette"): the most vivid usable swatch,
+     * clamped so it still reads as real plastic/metal rather than neon or mud. Cached per bitmap.
+     */
+    fun dynamicColor(src: Bitmap): Int {
+        if (src === paletteSrc) return paletteOut
+        val p = androidx.palette.graphics.Palette.from(src).maximumColorCount(16).generate()
+        val sw = p.vibrantSwatch ?: p.darkVibrantSwatch ?: p.lightVibrantSwatch ?: p.dominantSwatch ?: p.mutedSwatch
+        val base = sw?.rgb ?: Color.rgb(90, 60, 180)
+        val hsv = FloatArray(3)
+        Color.colorToHSV(base, hsv)
+        hsv[1] = hsv[1].coerceIn(0.25f, 0.8f)
+        hsv[2] = hsv[2].coerceIn(0.35f, 0.88f)
+        paletteSrc = src
+        paletteOut = Color.HSVToColor(hsv)
+        return paletteOut
+    }
+
     private var ditherSrc: Bitmap? = null
     private var ditherN = 0
     private var ditherOut: BooleanArray? = null

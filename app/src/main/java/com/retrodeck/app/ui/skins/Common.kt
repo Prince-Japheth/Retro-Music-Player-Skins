@@ -9,6 +9,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -61,6 +62,23 @@ fun rememberLivePosition(np: NowPlaying): Long {
     return pos
 }
 
+/**
+ * Live playback position as State. Use with `val pos by rememberLivePositionState(np)` so it's read
+ * only inside draw code: the clock then redraws just that layer, not the whole device, as it ticks.
+ */
+@Composable
+fun rememberLivePositionState(np: NowPlaying): State<Long> {
+    val pos = remember { androidx.compose.runtime.mutableLongStateOf(np.livePosition()) }
+    LaunchedEffect(np) {
+        pos.longValue = np.livePosition()
+        while (np.isPlaying) {
+            delay(200)
+            pos.longValue = np.livePosition()
+        }
+    }
+    return pos
+}
+
 /** Wall-clock frame time; read it only inside draw lambdas so only that layer redraws. */
 @Composable
 fun rememberFrameTime(): State<Long> = produceState(0L) {
@@ -72,22 +90,49 @@ fun rememberFrameTime(): State<Long> = produceState(0L) {
  * coasts to a stop on pause. Reels, discs, needles and speakers all hang off this.
  */
 @Stable
-class MusicClock {
+class MusicClock(private val fixed: FloatArray? = null) {
+    /** Seconds of "music time" (advances while playing) — drives reels and discs, which are mechanical, not visualizers. */
     var t by mutableFloatStateOf(0f)
+    /** 0 = stopped, 1 = full speed (inertia for spinning parts). */
     var energy by mutableFloatStateOf(0f)
+    /** Bumps every frame so draw code that reads levels redraws. */
+    var frame by mutableIntStateOf(0)
+    /** Counts detected beats (bass onsets) — e.g. the pet swaps dance pose on each one. */
+    var beats by mutableIntStateOf(0)
 
-    fun beat(bpm: Float = 118f): Float {
-        val phase = (t * bpm / 60f) % 1f
-        return exp(-phase * 7f) * energy
+    private val shown = FloatArray(com.retrodeck.app.media.AudioAnalyzer.BANDS).also { fixed?.copyInto(it) }
+    private val target = FloatArray(com.retrodeck.app.media.AudioAnalyzer.BANDS)
+    private var bass = fixed?.let { com.retrodeck.app.media.AudioAnalyzer.bass(it) } ?: 0f
+    private var armed = true
+
+    /** Pulls the latest real levels and eases toward them: quick attack, slower release (like real meters). */
+    internal fun pull(dt: Float) {
+        com.retrodeck.app.media.AudioAnalyzer.read(target)
+        val up = min(1f, dt * 30f)
+        val down = min(1f, dt * 7f)
+        for (i in shown.indices) shown[i] += (target[i] - shown[i]) * (if (target[i] > shown[i]) up else down)
+        val b = com.retrodeck.app.media.AudioAnalyzer.bass(shown)
+        bass = b
+        if (armed && b > 0.62f) { beats++; armed = false } else if (b < 0.42f) armed = true
+        frame++
     }
 
+    val active: Boolean get() = shown.any { it > 0.01f }
+
+    /** Bass punch 0..1 from the real audio. */
+    fun beat(): Float {
+        frame
+        return ((bass - 0.25f) / 0.75f).coerceIn(0f, 1f)
+    }
+
+    /** Real level of band [i] of [n] (resampled from the analyzer's bands), 0..1. */
     fun level(i: Int, n: Int): Float {
-        val f = i.toFloat() / n
-        val wobble = 0.5f + 0.5f * sin(t * (2.3f + f * 5.1f) + i * 1.7f)
-        val shimmer = 0.5f + 0.5f * sin(t * (7.9f + f * 11f) + i * 0.6f)
-        val bass = beat() * (1f - f) * 0.7f
-        val v = 0.18f + 0.45f * wobble * (1f - 0.45f * f) + 0.25f * shimmer * f + bass
-        return (v * energy).coerceIn(0f, 1f)
+        frame
+        val pos = (i + 0.5f) / n * shown.size - 0.5f
+        val i0 = pos.toInt().coerceIn(0, shown.size - 1)
+        val i1 = (i0 + 1).coerceAtMost(shown.size - 1)
+        val f = (pos - i0).coerceIn(0f, 1f)
+        return (shown[i0] * (1 - f) + shown[i1] * f).coerceIn(0f, 1f)
     }
 }
 
@@ -97,15 +142,16 @@ fun rememberMusicClock(playing: Boolean, spinUpSeconds: Float = 0.6f): MusicCloc
     val isPlaying by rememberUpdatedState(playing)
     LaunchedEffect(clock) {
         while (true) {
-            if (!isPlaying && clock.energy == 0f) snapshotFlow { isPlaying }.first { it }
+            if (!isPlaying && clock.energy == 0f && !clock.active) snapshotFlow { isPlaying }.first { it }
             var last = 0L
-            while (isPlaying || clock.energy > 0f) {
+            while (isPlaying || clock.energy > 0f || clock.active) {
                 withFrameNanos { now ->
                     if (last != 0L) {
                         val dt = ((now - last) / 1e9f).coerceAtMost(0.1f)
                         val step = dt / spinUpSeconds
                         clock.energy = if (isPlaying) min(1f, clock.energy + step) else (clock.energy - step).coerceAtLeast(0f)
                         clock.t += dt * clock.energy
+                        clock.pull(dt)
                     }
                     last = now
                 }
@@ -115,8 +161,12 @@ fun rememberMusicClock(playing: Boolean, spinUpSeconds: Float = 0.6f): MusicCloc
     return clock
 }
 
-/** A music clock frozen at a widget frame's time, so widget frames reuse the in-app painters. */
-fun WidgetFrame.clock(): MusicClock = MusicClock().apply { t = this@clock.t; energy = if (np.isPlaying) 1f else 0f }
+/** A clock frozen at a widget frame: its time, plus the real audio levels captured for that frame. */
+fun WidgetFrame.clock(): MusicClock = MusicClock(levels).apply {
+    t = this@clock.t
+    energy = if (np.isPlaying) 1f else 0f
+    beats = beatIndex
+}
 
 /** Horizontal scroll offset for marquee text that doesn't fit (with a pause at the start). */
 fun marquee(timeMs: Long, textW: Float, boxW: Float, pxPerSec: Float): Float {

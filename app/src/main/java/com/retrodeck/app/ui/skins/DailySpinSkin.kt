@@ -11,6 +11,10 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -26,7 +30,6 @@ import com.retrodeck.app.ui.render.text
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
@@ -46,9 +49,12 @@ private fun dsLayout(s: DeviceScope, form: Form): DsLayout {
         val colL = page.left + page.width * 0.74f
         val sh = page.height * 0.13f
         val stamps = List(3) { i -> Rect(colL, page.top + page.height * (0.5f + i * 0.16f), page.right, page.top + page.height * (0.5f + i * 0.16f) + sh) }
-        val mw = (page.right - colL - m * 0.4f) / 3
-        val modes = List(3) { i -> Rect(colL + i * (mw + m * 0.2f), page.top + page.height * 0.385f, colL + i * (mw + m * 0.2f) + mw, page.top + page.height * 0.465f) }
-        return DsLayout(page, stamps, Rect(colL, page.top + page.height * 0.31f, page.right, page.top + page.height * 0.36f), h, true, w * 0.5f, modes)
+        val mw = (page.right - colL - m * 0.2f) / 2
+        val modes = List(4) { i ->
+            val c = i % 2; val r = i / 2
+            Rect(colL + c * (mw + m * 0.2f), page.top + page.height * (0.3f + r * 0.09f), colL + c * (mw + m * 0.2f) + mw, page.top + page.height * (0.3f + r * 0.09f) + page.height * 0.075f)
+        }
+        return DsLayout(page, stamps, Rect(colL, page.top + page.height * 0.23f, page.right, page.top + page.height * 0.28f), h, true, w * 0.5f, modes)
     }
     val tabletop = form as? Form.Tabletop
     val sh = w * 0.15f
@@ -58,8 +64,20 @@ private fun dsLayout(s: DeviceScope, form: Form): DsLayout {
     val stamps = List(3) { i -> Rect(page.left + i * (sw + gap), by, page.left + i * (sw + gap) + sw, by + sh) }
     val mh = w * 0.085f
     val my = by - gap - mh
-    val modes = List(3) { i -> Rect(page.left + i * (sw + gap), my, page.left + i * (sw + gap) + sw, my + mh) }
+    val mw = (page.width - gap * 3) / 4
+    val modes = List(4) { i -> Rect(page.left + i * (mw + gap), my, page.left + i * (mw + gap) + mw, my + mh) }
     return DsLayout(page, stamps, Rect(page.left, my - w * 0.075f, page.right, my - w * 0.02f), w, false, tabletop?.let { (it.hingeTop + it.hingeBottom) / 2 } ?: h * 0.5f, modes)
+}
+
+/** Where the page's body text lives, measured while the page is drawn (the lyrics layer and photo tap use it). */
+private class PageGeometry {
+    var photo: Rect? = null
+    var textCol: Rect = Rect.Zero
+    var page: Rect = Rect.Zero
+    var top = 0f
+    var bottom = 0f
+    var wrapUnder = 0f
+    var landscape = false
 }
 
 val DailySpinSkin = Skin(
@@ -71,18 +89,33 @@ val DailySpinSkin = Skin(
     device = { env -> DailySpinDevice(env) },
     widgetLayout = { w, h -> dsWidgetGeo(w, h) },
     widget = { f -> drawDsWidget(f) },
+    tips = listOf(
+        "Every song gets its own (ridiculous) front page.",
+        "PREVIOUS / NEXT EDITION skip songs; STOP THE PRESSES plays and pauses.",
+        "LYRICS prints the song's lyrics on the page instead; the line being sung gets highlighted when timing is available.",
+        "Tap the photo to see the cover in full color.",
+    ),
 )
 
 @Composable
 private fun DailySpinDevice(env: SkinEnv) {
     val np = env.np
     val paper = DsVariants.pick(env.variant, env.custom)
-    val pos = rememberLivePosition(np)
+    val pos by rememberLivePositionState(np)
     val grid = remember(np.art, np.title) { np.art?.let { ArtCache.luminanceGrid(it, 44, 44) } ?: pixelRecord(44, np.title) }
+    val rawImg = rememberArt(np.art)
     val date = remember { SimpleDateFormat("EEEE, MMMM d, yyyy", Locale.US).format(Date()).uppercase() }
+    val edition = remember(np.title, np.artist, np.album, np.durationMs) { NewsDesk.edition(np) }
+    val flags by com.retrodeck.app.SkinPrefs.flags.collectAsState()
+    val lyricsMode = "ds_lyrics" in flags
+    val lyrics by com.retrodeck.app.media.LyricsRepository.state.collectAsState()
+    val geo = remember { PageGeometry() }
     DeviceBox {
         val L = remember(w, h, env.form, safeTop, safeBottom) { dsLayout(this, env.form) }
-        Canvas(Modifier.at(Rect(0f, 0f, w, h))) { drawFrontPage(L, np, paper, grid, date) }
+        Canvas(Modifier.at(Rect(0f, 0f, w, h))) { drawFrontPage(L, np, paper, grid, date, edition, lyricsMode, if (env.rawArt) rawImg else null, geo) }
+        // lyrics live on their own layer so only they redraw as the song moves
+        if (lyricsMode && np.hasTrack) Canvas(Modifier.at(Rect(0f, 0f, w, h))) { drawLyrics(geo, lyrics, np, pos, L.u) }
+        ArtTapZone(env) { geo.photo }
         Canvas(Modifier.at(L.progress)) { drawReadingTime(np, pos) }
         val labels = listOf("PREVIOUS\nEDITION", if (np.isPlaying) "STOP THE\nPRESSES!" else "START THE\nPRESSES!", "NEXT\nEDITION")
         val acts = listOf<() -> Unit>({ env.actions.previous() }, { env.actions.playPause() }, { env.actions.next() })
@@ -92,13 +125,18 @@ private fun DailySpinDevice(env: SkinEnv) {
         val modeLabels = listOf(
             "SHUFFLE: " + if (np.shuffle) "ON" else "OFF",
             "REPEAT: " + when (np.repeat) { com.retrodeck.app.media.Repeat.Off -> "OFF"; com.retrodeck.app.media.Repeat.All -> "ALL"; com.retrodeck.app.media.Repeat.One -> "ONE" },
+            if (lyricsMode) "LYRICS: ON" else "LYRICS: OFF",
             "SECTIONS ▸",
         )
-        val modeActs = listOf<() -> Unit>({ env.actions.toggleShuffle() }, { env.actions.cycleRepeat() }, { env.actions.openMenu() })
+        val modeActs = listOf<() -> Unit>(
+            { env.actions.toggleShuffle() }, { env.actions.cycleRepeat() },
+            { com.retrodeck.app.SkinPrefs.toggleFlag("ds_lyrics") }, { env.actions.openMenu() },
+        )
         L.modes.forEachIndexed { i, r ->
-            val active = (i == 0 && np.shuffle) || (i == 1 && np.repeat != com.retrodeck.app.media.Repeat.Off)
+            val active = (i == 0 && np.shuffle) || (i == 1 && np.repeat != com.retrodeck.app.media.Repeat.Off) || (i == 2 && lyricsMode)
             Pressable(modeActs[i], Modifier.at(r)) { pressed -> drawClassified(modeLabels[i], false, pressed, inverted = active) }
         }
+        MenuAnchor(env, L.modes[3])
     }
 }
 
@@ -175,7 +213,10 @@ private fun DrawScope.paragraph(s: String, r: Rect, size: Float, tf: Typeface, c
 
 private fun DrawScope.rule(x0: Float, x1: Float, y: Float, thick: Float) = drawRect(Ink, Offset(x0, y), Size(x1 - x0, thick))
 
-private fun DrawScope.drawFrontPage(L: DsLayout, np: NowPlaying, paper: Color, grid: FloatArray, date: String) {
+private fun DrawScope.drawFrontPage(
+    L: DsLayout, np: NowPlaying, paper: Color, grid: FloatArray, date: String,
+    ed: NewsDesk.Edition, lyricsMode: Boolean, raw: ImageBitmap?, geo: PageGeometry,
+) {
     val u = L.u
     drawPaper(paper, if (L.landscape) null else L.fold)
     val p = L.page
@@ -185,7 +226,7 @@ private fun DrawScope.drawFrontPage(L: DsLayout, np: NowPlaying, paper: Color, g
     val mast = if (L.landscape) u * 0.13f else u * 0.15f
     if (L.landscape) {
         drawRect(Ink, Offset(p.left, y), Size(earW, mast * 0.9f), style = Stroke(1.5f))
-        paragraph("WEATHER: Sunny, 120 BPM. Light breeze of bass.", Rect(p.left + 4f, y + 2f, p.left + earW - 4f, y + mast * 0.9f), mast * 0.12f, Faces.serif, lead = 1.2f, align = Align.Center)
+        paragraph(ed.weather, Rect(p.left + 4f, y + 2f, p.left + earW - 4f, y + mast * 0.9f), mast * 0.12f, Faces.serif, lead = 1.2f, align = Align.Center)
         drawRect(Ink, Offset(p.right - earW, y), Size(earW, mast * 0.9f), style = Stroke(1.5f))
         paragraph("LATE CITY EDITION · ALL THE HITS THAT ARE FIT TO SPIN", Rect(p.right - earW + 4f, y + 2f, p.right - 4f, y + mast * 0.9f), mast * 0.12f, Faces.serifBold, lead = 1.2f, align = Align.Center)
     }
@@ -202,22 +243,22 @@ private fun DrawScope.drawFrontPage(L: DsLayout, np: NowPlaying, paper: Color, g
 
     val headCol = if (L.landscape) Rect(p.left + p.width * 0.3f, y, p.left + p.width * 0.71f, p.bottom) else Rect(p.left, y, p.right, p.bottom)
     if (!np.hasTrack) {
+        geo.photo = null
         y = paragraph("PRESSES IDLE: NO MUSIC REPORTED", headCol, u * 0.08f, Faces.serifBold, align = Align.Center, lead = 1.05f)
         paragraph("Readers are urged to play a song on Spotify. Correspondents standing by.", Rect(headCol.left, y, headCol.right, headCol.bottom), u * 0.035f, Faces.serifItalic, align = Align.Center)
         return
     }
     // headline: biggest size that fits in 3 lines
-    val title = np.title.uppercase()
+    val title = ed.headlineOverride ?: np.title.uppercase()
     var hs = u * 0.11f
     while (hs > u * 0.05f && wrap(title, headCol.width, hs, Faces.serifBold).size > 3) hs *= 0.9f
     y = paragraph(title, Rect(headCol.left, y, headCol.right, y + hs * 4f), hs, Faces.serifBold, align = Align.Center, lead = 1.02f)
-    val verbs = listOf("SWEEPS THE NATION", "STUNS CRITICS", "TOPS THE CHARTS", "SEIZES THE AIRWAVES", "CAUSES SPONTANEOUS DANCING")
-    val deck = "${np.artist.ifBlank { "Mystery Artist" }} Release ${verbs[abs(np.title.hashCode()) % verbs.size]}; Listeners Report Heads Nodding"
+    val deck = if (lyricsMode) "The Complete Words, Printed in Full by Popular Demand — As Sung by ${np.artist.ifBlank { "the Artist" }}" else ed.deck
     y = paragraph(deck, Rect(headCol.left + u * 0.03f, y - hs * 0.2f, headCol.right - u * 0.03f, y + u * 0.12f), u * 0.034f, Faces.serifItalic, align = Align.Center, lead = 1.2f)
     rule(headCol.left + headCol.width * 0.3f, headCol.right - headCol.width * 0.3f, y, 1f)
     y += u * 0.025f
 
-    // body: photo + article. In portrait the article runs beside the photo, then wraps under it full-width.
+    // body: photo + text. In portrait the text runs beside the photo, then wraps under it full-width.
     val bodyBottom = if (L.landscape) p.bottom else L.progress.top - u * 0.03f
     val photoCol: Rect
     val textCol: Rect
@@ -230,36 +271,81 @@ private fun DrawScope.drawFrontPage(L: DsLayout, np: NowPlaying, paper: Color, g
     }
     val side = min(photoCol.width, photoCol.height * (if (L.landscape) 0.8f else 0.55f))
     val photo = Rect(photoCol.left, photoCol.top, photoCol.left + side, photoCol.top + side)
-    drawHalftone(grid, 44, photo)
-    val capEnd = paragraph("PICTURED: “${np.album.ifBlank { np.title }}” as it appeared at press time. Photo: Staff.", Rect(photo.left, photo.bottom + 4f, photo.right, photoCol.bottom), u * 0.022f, Faces.serifItalic, lead = 1.2f)
+    if (raw != null) {
+        drawArtStyled(raw, photo)
+        drawRect(Ink, photo.topLeft, photo.size, style = Stroke(1.5f))
+    } else drawHalftone(grid, 44, photo)
+    geo.photo = photo
+    val capEnd = paragraph(if (lyricsMode) "PICTURED: “${np.album.ifBlank { np.title }}.”" else ed.caption, Rect(photo.left, photo.bottom + 4f, photo.right, photoCol.bottom), u * 0.022f, Faces.serifItalic, lead = 1.2f)
     text("By ${np.artist.uppercase()}", textCol.left, textCol.top + u * 0.025f, u * 0.026f, Ink, Faces.serifBold, maxWidth = textCol.width)
-    text("Staff Musician", textCol.left, textCol.top + u * 0.055f, u * 0.022f, Ink, Faces.serifItalic)
-    val mins = np.durationMs / 60000
-    val secs = (np.durationMs / 1000) % 60
-    val art = "WITNESSES across the city confirmed this morning that “${np.title}” by ${np.artist.ifBlank { "the artist" }} is, at this very moment, playing. " +
-        "Feet were observed tapping in near-perfect unison. The record${if (np.album.isNotBlank()) ", drawn from “${np.album},”" else ""} runs $mins minutes and $secs seconds and shows no sign of slowing down. " +
-        "Asked for comment, one listener simply turned the volume up. Experts at the Institute of Grooves call it “the most significant development since the invention of the B-side.” " +
-        "Officials advise residents to keep headphones handy, and report that ${if (np.shuffle) "the order of songs has been left entirely to chance" else "songs are arriving in their proper order"}. " +
-        "Local record stores say demand for the single has outpaced supply, and at least one radio station has played it twice in a row. Continued on page 7. "
+    text(if (lyricsMode) "Words & Music" else "Staff Musician", textCol.left, textCol.top + u * 0.055f, u * 0.022f, Ink, Faces.serifItalic)
     val wrapUnder = capEnd + u * 0.015f
-    flowJustified(art + art + art, textCol.top + u * 0.07f, bodyBottom, u * 0.027f, 1.32f) { lineTop ->
-        if (L.landscape || lineTop < wrapUnder) textCol.left to textCol.width else p.left to p.width
+    geo.textCol = textCol; geo.page = p; geo.top = textCol.top + u * 0.07f; geo.bottom = bodyBottom; geo.wrapUnder = wrapUnder; geo.landscape = L.landscape
+    if (!lyricsMode) {
+        flowJustified(ed.body, textCol.top + u * 0.07f, bodyBottom, u * 0.027f, 1.32f) { lineTop ->
+            if (L.landscape || lineTop < wrapUnder) textCol.left to textCol.width else p.left to p.width
+        }
     }
     if (L.landscape) {
-        val sideCol = Rect(L.stamps[0].left, p.top + mast + es * 2.5f + u * 0.04f, p.right, L.progress.top - u * 0.02f)
+        val sideCol = Rect(L.stamps[0].left, p.top + mast + es * 2.5f + u * 0.02f, p.right, L.progress.top - u * 0.02f)
         text("ALSO INSIDE", sideCol.left, sideCol.top + u * 0.03f, u * 0.032f, Ink, Faces.serifBold)
-        paragraph("■ Cassette sales up 400%  ■ Local man rewinds tape with pencil  ■ Click wheels: a love story", Rect(sideCol.left, sideCol.top + u * 0.05f, sideCol.right, sideCol.bottom), u * 0.026f, Faces.serif)
+        paragraph(ed.alsoInside.joinToString("  ") { "■ $it" }, Rect(sideCol.left, sideCol.top + u * 0.05f, sideCol.right, sideCol.bottom), u * 0.024f, Faces.serif)
     }
-    // the rubber stamp
-    rotate(-11f, Offset(photo.center.x, photo.bottom - side * 0.15f)) {
-        val label = if (np.isPlaying) "EXTRA!" else "ON HOLD"
-        val ss = u * 0.07f
+    // the rubber stamp (left off when showing the plain cover)
+    if (raw == null) rotate(-11f, Offset(photo.center.x, photo.bottom - side * 0.15f)) {
+        val label = if (!np.isPlaying) "ON HOLD" else if (lyricsMode) "SING ALONG" else ed.stamp
+        val ss = u * 0.07f * if (label.length > 8) 0.75f else 1f
         val tw = measureText(label, ss, Faces.serifBold)
         val c = Offset(photo.center.x, photo.bottom - side * 0.15f)
         val box = Rect(c.x - tw / 2 - ss * 0.3f, c.y - ss * 0.95f, c.x + tw / 2 + ss * 0.3f, c.y + ss * 0.3f)
         drawRect(StampRed.copy(alpha = 0.8f), box.topLeft, box.size, style = Stroke(ss * 0.1f))
         text(label, c.x, c.y, ss, StampRed.copy(alpha = 0.82f), Faces.serifBold, Align.Center)
         clipRect(box.left - 6f, box.top - 6f, box.right + 6f, box.bottom + 6f) { drawRect(Textures.fibreBrush, alpha = 0.6f, blendMode = BlendMode.Screen) }
+    }
+}
+
+/** Lyrics typeset like a poem in the paper; the line being sung gets a highlighter stroke (synced lyrics). */
+private fun DrawScope.drawLyrics(geo: PageGeometry, ly: com.retrodeck.app.media.LyricsRepository.State, np: NowPlaying, pos: Long, u: Float) {
+    if (geo.bottom <= geo.top) return
+    val size = u * 0.03f
+    val lead = 1.36f
+    fun box(top: Float): Pair<Float, Float> = if (geo.landscape || top < geo.wrapUnder) geo.textCol.left to geo.textCol.width else geo.page.left to geo.page.width
+    val note = when (ly.status) {
+        com.retrodeck.app.media.LyricsRepository.Status.Loading, com.retrodeck.app.media.LyricsRepository.Status.Idle ->
+            "OUR CORRESPONDENTS are transcribing the words as fast as they can. Please hold the line."
+        com.retrodeck.app.media.LyricsRepository.Status.Instrumental ->
+            "NO WORDS. This one is purely instrumental. Our staff poet has been sent home early and is, reportedly, thrilled."
+        com.retrodeck.app.media.LyricsRepository.Status.Missing ->
+            "LYRICS WITHHELD. Our reporters could not obtain the words to this one. The artist's representatives replied only with a thumbs-up emoji."
+        else -> null
+    }
+    if (note != null) {
+        flowJustified(note, geo.top, geo.bottom, size * 0.92f, 1.32f) { box(it) }
+        return
+    }
+    val lines = ly.lines
+    val synced = ly.synced.isNotEmpty()
+    val cur = ly.currentIndex(pos + 300, np.durationMs)
+    var i = (cur - 2).coerceAtLeast(0)
+    var y = geo.top + size
+    while (i < lines.size && y <= geo.bottom) {
+        val raw = lines[i]
+        if (raw.isBlank()) { y += size * 0.6f; i++; continue }
+        val (x, w) = box(y - size)
+        val parts = wrap(raw, w, size, Faces.serif)
+        for ((k, part) in parts.withIndex()) {
+            if (y > geo.bottom) break
+            val lx = x + if (k > 0) size * 1.2f else 0f // hanging indent for wrapped lines
+            if (synced && i == cur) {
+                val tw = measureText(part, size, Faces.serifBold)
+                drawRect(Color(0xFFFFE45C).copy(alpha = 0.75f), Offset(lx - size * 0.2f, y - size * 0.85f), Size(tw + size * 0.4f, size * 1.15f))
+                text(part, lx, y, size, Ink, Faces.serifBold)
+            } else {
+                text(part, lx, y, size, Ink.copy(alpha = if (synced && i < cur) 0.55f else 1f), Faces.serif)
+            }
+            y += size * lead
+        }
+        i++
     }
 }
 
@@ -329,13 +415,43 @@ private fun DrawScope.drawDsWidget(f: WidgetFrame) {
     rule(s.left, s.right, s.top + u * 0.14f, 2f)
     val side = s.bottom - (s.top + u * 0.17f)
     val photo = Rect(s.left, s.top + u * 0.17f, s.left + side, s.bottom)
-    drawHalftone(np.art?.let { ArtCache.luminanceGrid(it, 30, 30) } ?: pixelRecord(30, np.title), 30, photo)
+    if (f.rawArt && np.art != null) {
+        drawArtStyled(np.art.asImageBitmap(), photo)
+        drawRect(Ink, photo.topLeft, photo.size, style = Stroke(1.5f))
+    } else drawHalftone(np.art?.let { ArtCache.luminanceGrid(it, 30, 30) } ?: pixelRecord(30, np.title), 30, photo)
     val tc = Rect(photo.right + u * 0.04f, photo.top, s.right, s.bottom)
-    var hs = u * 0.1f
+    var hs = u * 0.085f
     val t = if (np.hasTrack) np.title.uppercase() else "PRESSES IDLE"
     while (hs > u * 0.05f && wrap(t, tc.width, hs, Faces.serifBold).size > 2) hs *= 0.9f
-    val y = paragraph(t, tc, hs, Faces.serifBold, lead = 1.0f)
-    text(if (np.hasTrack) "By ${np.artist}" else "Play a song on Spotify", tc.left, y + u * 0.02f, u * 0.055f, Ink, Faces.serifItalic, maxWidth = tc.width)
+    var y = paragraph(t, tc, hs, Faces.serifBold, lead = 1.0f)
+    text(if (np.hasTrack) "By ${np.artist}" else "Play a song on Spotify", tc.left, y + u * 0.02f, u * 0.05f, Ink, Faces.serifItalic, maxWidth = tc.width)
+    y += u * 0.06f
+    rule(tc.left, tc.right, y, 1f)
+    y += u * 0.015f
+    // the empty column now carries the lyrics (line being sung marked), or the story when there are none
+    if (np.hasTrack) {
+        val ly = com.retrodeck.app.media.LyricsRepository.state.value
+        val ls = u * 0.048f
+        if (ly.key == com.retrodeck.app.media.LyricsRepository.keyOf(np.title, np.artist) && ly.lines.isNotEmpty()) {
+            val lines = ly.lines
+            val cur = ly.currentIndex(np.livePosition() + 300, np.durationMs)
+            var i = cur
+            var ly2 = y + ls
+            while (i < lines.size && ly2 <= tc.bottom) {
+                val line = lines[i]
+                if (line.isBlank()) { i++; continue }
+                if (i == cur && ly.synced.isNotEmpty()) {
+                    val tw = min(measureText(line, ls, Faces.serifBold), tc.width)
+                    drawRect(Color(0xFFFFE45C).copy(alpha = 0.75f), Offset(tc.left - 2f, ly2 - ls * 0.85f), Size(tw + 4f, ls * 1.15f))
+                    text(line, tc.left, ly2, ls, Ink, Faces.serifBold, maxWidth = tc.width)
+                } else text(line, tc.left, ly2, ls, Ink, Faces.serif, maxWidth = tc.width)
+                ly2 += ls * 1.3f
+                i++
+            }
+        } else {
+            flowJustified(NewsDesk.edition(np).body, y, tc.bottom, ls * 0.92f, 1.25f) { tc.left to tc.width }
+        }
+    }
     val labels = listOf("◀ PREV.", if (np.isPlaying) "STOP PRESSES" else "START PRESSES", "NEXT ▶")
     f.geo.buttons.forEachIndexed { i, r ->
         val ink = if (i == 1) StampRed else Ink

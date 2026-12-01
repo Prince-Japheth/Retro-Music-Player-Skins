@@ -7,6 +7,9 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalDensity
@@ -48,4 +51,24 @@ fun DeviceBox(content: @Composable DeviceScope.() -> Unit) {
         )
         scope.content()
     }
+}
+
+/**
+ * Full-screen tap catcher under the controls: a tap that lands on the album art ([rect], read at tap
+ * time) flips between the device-styled cover and the original image.
+ */
+@androidx.compose.runtime.Composable
+fun DeviceScope.ArtTapZone(env: SkinEnv, rect: () -> Rect?) {
+    val r by androidx.compose.runtime.rememberUpdatedState(rect)
+    androidx.compose.foundation.layout.Box(
+        Modifier.at(Rect(0f, 0f, w, h)).pointerInput(env.actions) {
+            detectTapGestures { p -> if (r()?.contains(p) == true) env.actions.toggleRawArt() }
+        },
+    )
+}
+
+/** Tells the host where this device's theme-menu control is (first-visit tips point at it). */
+@androidx.compose.runtime.Composable
+fun MenuAnchor(env: SkinEnv, rect: Rect) {
+    androidx.compose.runtime.LaunchedEffect(rect) { env.onMenuAnchor(rect) }
 }

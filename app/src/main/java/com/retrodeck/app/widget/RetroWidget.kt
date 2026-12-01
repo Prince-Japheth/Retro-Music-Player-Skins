@@ -67,12 +67,15 @@ class RetroWidget : GlanceAppWidget() {
     @Composable
     private fun Content() {
         val np by PlayerRepository.state.collectAsState()
+        // Read so that time-based content (lyrics line, clock, progress) re-renders on each tick.
+        val tick by WidgetClock.tick.collectAsState()
         val skinId by SkinPrefs.skinId.collectAsState()
         val variants by SkinPrefs.variants.collectAsState()
         val skin = SkinCatalog.byId(skinId)
         val variant = variants[skin.id] ?: 0
         val customs by SkinPrefs.customColors.collectAsState()
-        val custom = if (variant < 0) customs[skin.id]?.let { androidx.compose.ui.graphics.Color(it) } else null
+        val flags by SkinPrefs.flags.collectAsState()
+        val custom = com.retrodeck.app.ui.skins.resolveBodyColor(variant, customs[skin.id], np.art)
         val size = LocalSize.current
         val context = LocalContext.current
         val density = context.resources.displayMetrics.density
@@ -82,17 +85,17 @@ class RetroWidget : GlanceAppWidget() {
         val h = size.height.value * pxPerDp
         val geo = skin.widgetLayout(w, h)
         val battery by BatteryMonitor.state.collectAsState()
-        val base = WidgetFrame(np, variant, np.art, geo, battery = battery, custom = custom)
+        val base = WidgetFrame(np, variant, np.art, geo, battery = battery, custom = custom, rawArt = "raw_${skin.id}" in flags)
+        android.util.Log.d("RDTICK", "widget render tick=$tick pos=${np.livePosition()}")
         val bmp = runCatching { render(skin, base, w, h) }.getOrElse { ImageBitmap(1, 1).asAndroidBitmap() }
-        val anim = skin.widgetAnim?.takeIf { np.isPlaying }
-        val frames = anim?.let { runCatching { renderFrames(context, skin, base, it, w, h) }.getOrNull() }
+        val anims = if (np.isPlaying) listOfNotNull(skin.widgetAnim) + skin.widgetExtraAnims else emptyList()
+        val loops = runCatching { renderFrames(context, skin, base, anims, w, h) }.getOrDefault(emptyList())
 
         Box(GlanceModifier.fillMaxSize().clickable(actionStartActivity<MainActivity>())) {
             Image(ImageProvider(bmp), describe(np, skin), GlanceModifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
-            if (frames != null) {
-                val (region, list) = frames
+            loops.forEach { (region, list) ->
                 val rv = RemoteViews(context.packageName, R.layout.widget_flipper)
-                rv.removeAllViews(R.id.flipper) // the launcher reuses the flipper; drop the previous skin's frames
+                rv.removeAllViews(R.id.flipper) // the launcher reuses flippers; drop the previous frames
                 list.forEach { f ->
                     val fv = RemoteViews(context.packageName, R.layout.widget_frame)
                     fv.setImageViewBitmap(R.id.frame, f)
@@ -115,34 +118,53 @@ class RetroWidget : GlanceAppWidget() {
         if (np.hasTrack) "${skin.name}: ${np.title} by ${np.artist}" else "${skin.name}: nothing playing"
 
     /**
-     * Pre-renders the moving part of the device as a short loop. The frame count is capped so all
-     * bitmaps stay inside the launcher's RemoteViews memory budget.
+     * Pre-renders each moving part of the device as a short loop the launcher flips through.
+     * Frames carry the real audio levels captured over the last moments, so meters and woofers
+     * replay the actual music. All loops share one memory budget (scaled down together if needed).
      */
-    private fun renderFrames(context: Context, skin: Skin, base: WidgetFrame, anim: WidgetAnim, w: Float, h: Float): Pair<Rect, List<Bitmap>>? {
-        val r = anim.region(base.geo, w, h).intersect(Rect(0f, 0f, w, h))
-        val region = Rect(r.left.toInt().toFloat(), r.top.toInt().toFloat(), r.right.toInt().toFloat(), r.bottom.toInt().toFloat())
-        if (region.width < 2 || region.height < 2) return null
+    private fun renderFrames(context: Context, skin: Skin, base: WidgetFrame, anims: List<WidgetAnim>, w: Float, h: Float): List<Pair<Rect, List<Bitmap>>> {
+        if (anims.isEmpty()) return emptyList()
+        val regions = anims.map { a ->
+            val r = a.region(base.geo, w, h).intersect(Rect(0f, 0f, w, h))
+            Rect(r.left.toInt().toFloat(), r.top.toInt().toFloat(), r.right.toInt().toFloat(), r.bottom.toInt().toFloat())
+        }
         val dm = context.resources.displayMetrics
         // System cap is screen-size x 4 bytes x 1.5. Glance sends the widget for portrait *and* landscape,
         // so each copy gets well under half of it.
         val budget = dm.widthPixels.toLong() * dm.heightPixels * 4 * 3 / 2 * 4 / 10
-        val frameBytes = region.width.toLong() * region.height.toLong() * 4
-        val n = anim.frames
-        // Big moving areas (e.g. a whole boombox) get rendered at lower resolution to fit the budget.
         val room = (budget - w.toLong() * h.toLong() * 4).coerceAtLeast(0)
-        val scale = kotlin.math.sqrt(room.toDouble() / (n * frameBytes)).coerceAtMost(1.0).toFloat()
-        if (scale < 0.33f) return null
-        val fw = (region.width * scale).toInt().coerceAtLeast(1)
-        val fh = (region.height * scale).toInt().coerceAtLeast(1)
-        val frames = List(n) { k ->
-            val f = WidgetFrame(base.np, base.variant, base.art, base.geo, t = k * anim.dt, timeMs = k * 110L, battery = base.battery, custom = base.custom)
-            val img = ImageBitmap(fw, fh)
-            CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(img), Size(w, h)) {
-                scale(scale, scale, Offset.Zero) { translate(-region.left, -region.top) { skin.widget(this, f) } }
+        val need = anims.indices.sumOf { i -> regions[i].width.toLong() * regions[i].height.toLong() * 4 * anims[i].frames }
+        if (need <= 0) return emptyList()
+        val scale = kotlin.math.sqrt(room.toDouble() / need).coerceAtMost(1.0).toFloat()
+        if (scale < 0.3f) return emptyList()
+        val history = com.retrodeck.app.media.AudioAnalyzer.recent(anims.maxOf { it.frames }.coerceAtMost(16))
+        return anims.indices.mapNotNull { ai ->
+            val anim = anims[ai]
+            val region = regions[ai]
+            if (region.width < 2 || region.height < 2) return@mapNotNull null
+            val n = anim.frames
+            val fw = (region.width * scale).toInt().coerceAtLeast(1)
+            val fh = (region.height * scale).toInt().coerceAtLeast(1)
+            var beats = 0
+            var armed = true
+            val frames = List(n) { k ->
+                val lv = history?.let { it[k % it.size] }
+                if (lv != null) {
+                    val b = com.retrodeck.app.media.AudioAnalyzer.bass(lv)
+                    if (armed && b > 0.62f) { beats++; armed = false } else if (b < 0.42f) armed = true
+                }
+                val f = WidgetFrame(
+                    base.np, base.variant, base.art, base.geo, t = k * anim.dt, timeMs = k * 110L, battery = base.battery,
+                    custom = base.custom, levels = lv, beatIndex = beats, phase = k.toFloat() / n, rawArt = base.rawArt,
+                )
+                val img = ImageBitmap(fw, fh)
+                CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(img), Size(w, h)) {
+                    scale(scale, scale, Offset.Zero) { translate(-region.left, -region.top) { skin.widget(this, f) } }
+                }
+                img.asAndroidBitmap()
             }
-            img.asAndroidBitmap()
+            region to frames
         }
-        return region to frames
     }
 
     private fun render(skin: Skin, frame: WidgetFrame, w: Float, h: Float): Bitmap {
@@ -152,6 +174,11 @@ class RetroWidget : GlanceAppWidget() {
         }
         return img.asAndroidBitmap()
     }
+}
+
+/** Bumped when the widget's time-dependent content should redraw (Glance only re-renders on state changes). */
+object WidgetClock {
+    val tick = kotlinx.coroutines.flow.MutableStateFlow(0L)
 }
 
 class RetroWidgetReceiver : GlanceAppWidgetReceiver() {

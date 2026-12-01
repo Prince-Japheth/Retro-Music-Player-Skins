@@ -1,5 +1,6 @@
 package com.retrodeck.app.ui
 
+import android.Manifest
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
@@ -9,6 +10,7 @@ import android.provider.Settings
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -25,12 +27,17 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowInfoTracker
 import com.retrodeck.app.SkinPrefs
+import com.retrodeck.app.media.AudioAnalyzer
 import com.retrodeck.app.media.MediaListenerService
 import com.retrodeck.app.media.PlayerRepository
 import com.retrodeck.app.ui.skins.Form
 import com.retrodeck.app.widget.RetroWidgetReceiver
 
 class MainActivity : ComponentActivity() {
+
+    private val audioPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted && PlayerRepository.state.value.isPlaying) AudioAnalyzer.start(this)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -40,17 +47,19 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val np by PlayerRepository.state.collectAsStateWithLifecycle()
-            val demo by PlayerRepository.demoMode.collectAsStateWithLifecycle()
             val skinId by SkinPrefs.skinId.collectAsStateWithLifecycle()
             val variants by SkinPrefs.variants.collectAsStateWithLifecycle()
             val customs by SkinPrefs.customColors.collectAsStateWithLifecycle()
             val lifecycle = LocalLifecycleOwner.current
             var accessGranted by remember { mutableStateOf(MediaListenerService.isAccessGranted(this)) }
             var tabletop by remember { mutableStateOf<Form.Tabletop?>(null) }
+            var audioGranted by remember { mutableStateOf(AudioAnalyzer.hasPermission(this)) }
 
             LaunchedEffect(lifecycle) {
                 lifecycle.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                     accessGranted = MediaListenerService.isAccessGranted(this@MainActivity)
+                    audioGranted = AudioAnalyzer.hasPermission(this@MainActivity)
+                    if (audioGranted && PlayerRepository.state.value.isPlaying) AudioAnalyzer.start(this@MainActivity)
                 }
             }
             // Hinge tracking for flip & fold phones (no-op on regular phones).
@@ -72,9 +81,9 @@ class MainActivity : ComponentActivity() {
                 customs = customs,
                 tabletop = tabletop,
                 accessGranted = accessGranted,
-                demo = demo,
+                audioGranted = audioGranted,
                 onGrantAccess = { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) },
-                onToggleDemo = { if (demo) PlayerRepository.stopDemo() else PlayerRepository.startDemo() },
+                onRequestAudio = { audioPermission.launch(Manifest.permission.RECORD_AUDIO) },
                 onAddWidget = if (AppWidgetManager.getInstance(this).isRequestPinAppWidgetSupported) ({ pinWidget() }) else null,
             )
         }
@@ -112,13 +121,11 @@ class MainActivity : ComponentActivity() {
         intent ?: return
         intent.getStringExtra(EXTRA_SKIN)?.let { SkinPrefs.select(it) }
         if (intent.hasExtra(EXTRA_VARIANT)) SkinPrefs.selectVariant(SkinPrefs.skinId.value, intent.getIntExtra(EXTRA_VARIANT, 0))
-        if (intent.getBooleanExtra(EXTRA_DEMO, false)) PlayerRepository.startDemo()
     }
 
     companion object {
-        /** Testing helpers: `adb shell am start -n ... --es skin walktape --ei variant 1 --ez demo true` */
+        /** Testing helpers: `adb shell am start -n ... --es skin walktape --ei variant 1` */
         const val EXTRA_SKIN = "skin"
         const val EXTRA_VARIANT = "variant"
-        const val EXTRA_DEMO = "demo"
     }
 }

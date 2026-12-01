@@ -115,6 +115,12 @@ val WalkTapeSkin = Skin(
     device = { env -> WalkTapeDevice(env) },
     widgetLayout = { w, h -> wtWidgetGeo(w, h) },
     widget = { f -> drawWtWidget(f) },
+    tips = listOf(
+        "REW / FF skip songs. PLAY stays pressed while playing; STOP pauses.",
+        "Slide SHUFFLE and REPEAT to change play mode. Roll the VOL wheel for volume.",
+        "OPEN · SKINS opens the theme menu.",
+        "Tap the cover printed on the cassette label to see the original image.",
+    ),
     widgetAnim = WidgetAnim({ g, _, _ -> g.screen.inflate(g.screen.height * 0.07f) }, frames = 8, dt = 0.1f),
 )
 
@@ -122,7 +128,7 @@ val WalkTapeSkin = Skin(
 private fun WalkTapeDevice(env: SkinEnv) {
     val np = env.np
     val body = WtVariants.pick(env.variant, env.custom)
-    val pos = rememberLivePosition(np)
+    val pos by rememberLivePositionState(np)
     val clock = rememberMusicClock(np.isPlaying, spinUpSeconds = 0.3f)
     DeviceBox {
         val L = remember(w, h, env.form, safeTop, safeBottom) { wtLayout(this, env.form) }
@@ -130,16 +136,18 @@ private fun WalkTapeDevice(env: SkinEnv) {
         // cassette + door glass (animated)
         Canvas(Modifier.at(L.door)) {
             val local = Rect(L.tape.left - L.door.left, L.tape.top - L.door.top, L.tape.right - L.door.left, L.tape.bottom - L.door.top)
-            drawDoor(local, np, if (np.durationMs > 0) pos.toFloat() / np.durationMs else 0f, clock.t)
+            drawDoor(local, np, if (np.durationMs > 0) pos.toFloat() / np.durationMs else 0f, clock.t, env.rawArt)
         }
         Canvas(Modifier.at(L.counter)) { drawCounter((pos / 1000) % 1000, (pos % 1000) / 1000f) }
         val labels = listOf("◀◀" to "REW", "▶" to "PLAY", "▶▶" to "FF", "■" to "STOP")
+        ArtTapZone(env) { if (np.art != null) cassetteArtRect(L.tape) else null }
         KeyControl({ env.actions.previous() }, Modifier.at(L.keys[0]), Chrome, labels[0].first, caption = labels[0].second)
         KeyControl({ env.actions.playPause() }, Modifier.at(L.keys[1]), Orange, labels[1].first, latched = np.isPlaying, caption = labels[1].second)
         KeyControl({ env.actions.next() }, Modifier.at(L.keys[2]), Chrome, labels[2].first, caption = labels[2].second)
         KeyControl({ env.actions.stop() }, Modifier.at(L.keys[3]), Chrome, labels[3].first, caption = labels[3].second)
         ThumbWheel(Modifier.at(L.wheel), body) { dir -> if (dir > 0) env.actions.volumeUp() else env.actions.volumeDown() }
         RubberKey({ env.actions.openMenu() }, Modifier.at(L.open), Chrome, "OPEN · SKINS", Chrome, icon = { c, s, col -> ejectIcon(c, s, col) })
+        MenuAnchor(env, L.open)
         SlideSelector(if (np.shuffle) 1 else 0, listOf("OFF", "SHUF"), { env.actions.toggleShuffle() }, Modifier.at(L.shuffle), Color(0xFF111114), Chrome, Chrome)
         SlideSelector(np.repeat.ordinal, listOf("OFF", "ALL", "ONE"), { env.actions.cycleRepeat() }, Modifier.at(L.repeat), Color(0xFF111114), Chrome, Chrome)
     }
@@ -181,17 +189,25 @@ private fun DrawScope.drawWtShell(L: WtLayout, body: Color) {
 }
 
 /** The cassette seen through the smoked door window. [t] is music time (reels), [progress] moves tape between reels. */
-fun DrawScope.drawDoor(tape: Rect, np: NowPlaying, progress: Float, t: Float) {
+fun DrawScope.drawDoor(tape: Rect, np: NowPlaying, progress: Float, t: Float, raw: Boolean = false) {
     // inside of the deck
     drawRect(Color(0xFF141416))
-    drawCassette(tape, np, progress, t)
+    drawCassette(tape, np, progress, t, raw)
     // smoked window tint + reflections
     drawRect(Color(0xFF1A2130).copy(alpha = 0.28f))
     glassGlare(rrect(Rect(Offset.Zero, size), 0f), 1.4f)
     innerShadow(rrect(Rect(Offset.Zero, size), 0f), Color.Black.copy(alpha = 0.7f), blur = size.minDimension * 0.04f, dy = size.minDimension * 0.02f)
 }
 
-fun DrawScope.drawCassette(r: Rect, np: NowPlaying, progress: Float, t: Float) {
+/** Where the cover is printed on a cassette drawn in [r] (shared with the tap-to-toggle zone). */
+fun cassetteArtRect(r: Rect): Rect {
+    val w = r.width
+    val label = Rect(r.left + w * 0.055f, r.top + r.height * 0.06f, r.left + w * 0.945f, r.top + r.height * 0.66f)
+    val artSide = label.height * 0.58f
+    return Rect(label.right - w * 0.03f - artSide, label.top + label.height * 0.03f, label.right - w * 0.03f, label.top + label.height * 0.03f + artSide)
+}
+
+fun DrawScope.drawCassette(r: Rect, np: NowPlaying, progress: Float, t: Float, raw: Boolean = false) {
     val w = r.width
     val h = r.height
     fun p(x: Float, y: Float) = Offset(r.left + w * x, r.top + h * y)
@@ -212,9 +228,12 @@ fun DrawScope.drawCassette(r: Rect, np: NowPlaying, progress: Float, t: Float) {
     }
     // the album cover, printed onto the paper label (ink multiplied into the paper, a little faded)
     val art = np.art?.asImageBitmap()
-    val artSide = label.height * 0.58f
-    val artRect = Rect(label.right - w * 0.03f - artSide, label.top + label.height * 0.03f, label.right - w * 0.03f, label.top + label.height * 0.03f + artSide)
-    if (art != null) {
+    val artRect = cassetteArtRect(r)
+    if (art != null && raw) {
+        // the original cover, as a glossy photo sticker
+        drawArtStyled(art, artRect)
+        drawRect(Brush.linearGradient(listOf(Color.White.copy(alpha = 0.25f), Color.Transparent), artRect.topLeft, artRect.center), artRect.topLeft, artRect.size)
+    } else if (art != null) {
         drawArtStyled(art, artRect, alpha = 0.92f, filter = desaturate(0.25f), blend = BlendMode.Multiply)
         drawRect(Textures.fibreBrush, artRect.topLeft, artRect.size, alpha = 0.35f, blendMode = BlendMode.Overlay)
         drawRect(Color(0xFF2B2B2B).copy(alpha = 0.35f), artRect.topLeft, artRect.size, style = Stroke(1f))
@@ -352,7 +371,7 @@ private fun DrawScope.drawWtWidget(f: WidgetFrame) {
     drawPath(rrect(door.inflate(3f), 6f), Brush.linearGradient(listOf(Color.White, Chrome, Color(0xFF8A9099)), door.topLeft, door.bottomRight))
     translate(door.left, door.top) {
         drawIntoLcd(door.size) {
-            drawDoor(Rect(tape.left - door.left, tape.top - door.top, tape.right - door.left, tape.bottom - door.top), f.np, f.np.progress(), f.t)
+            drawDoor(Rect(tape.left - door.left, tape.top - door.top, tape.right - door.left, tape.bottom - door.top), f.np, f.np.progress(), f.t, f.rawArt)
         }
     }
     val kb = Rect(f.geo.buttons.first().left, f.geo.buttons.first().top, f.geo.buttons.last().right, f.geo.buttons.last().bottom).inflate(4f)

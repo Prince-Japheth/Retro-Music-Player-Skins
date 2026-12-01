@@ -20,9 +20,17 @@ Every skin is full-bleed: the phone face *is* the device, like the Delta emulato
 | Analog Wood 74 | 70s receiver. Walnut cheeks, backlit dial needle = song position, VU meters, knobs, toggles. | Silver, Champagne, Black |
 | The Daily Spin | Newspaper front page. Long-press a classified box for skins. | Morning, Evening Pink, Financial |
 
+**Visualizers are real:** EQ bars, VU meters, the boombox woofers and the pocket pet's dance read the phone's actual audio output (Android Visualizer API; needs the audio permission, nothing is recorded). With no permission or no sound they stay still.
+
+**The Daily Spin** prints a different absurd story for every song (plus rare easter-egg editions), or the song's lyrics (from lrclib.net, with the line being sung highlighted when timing is available). Its widget fills its empty column with the lyrics.
+
+**First visit tips:** each device shows what its controls do the first time you open it, with a ring around the button that opens the theme menu.
+
+**Dynamic color:** the "A" swatch in a device's colors takes the body color from the current album art.
+
 **Custom colors:** every skin's menu card ends with a rainbow swatch that opens a hue / saturation / brightness picker; the chosen color becomes that device's body (and its widget's).
 
-**Album art** is shown on every skin in that device's own medium: pixelated on Pocket Color, 4-shade green on Pocket Boy, a cover with reflection on ClickPod, printed onto the cassette label on Walk-Tape and StreetBox, 1-bit dithered dots on Pocket Pet, the printed disc label (plus a faint ghost in the data surface) on SpinDisc, backlit through the dial glass on Analog Wood, and halftone on The Daily Spin. Demo mode paints its own covers so this is visible without Spotify.
+**Album art** is shown on every skin in that device's own medium: pixelated on Pocket Color, 4-shade green on Pocket Boy, a cover with reflection on ClickPod, printed onto the cassette label on Walk-Tape and StreetBox, 1-bit dithered dots on Pocket Pet, the printed disc label (plus a faint ghost in the data surface) on SpinDisc, backlit through the dial glass on Analog Wood, and halftone on The Daily Spin. Tap the album art on any device to switch between the device-styled cover and the original image (ClickPod shows it full screen; SpinDisc becomes a picture disc).
 
 Display names are original so the app can go on Google Play; don't use "iPod", "Walkman", "Game Boy" or "Spotify" in the store listing.
 
@@ -58,11 +66,19 @@ Requirements: JDK 17 and an Android SDK (platform 35).
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Testing shortcuts (the demo plays fake tracks, so no Spotify is needed):
+Jump straight to a skin / colorway while testing:
 
 ```bash
-adb shell am start -n com.retrodeck.app/.ui.MainActivity --ez demo true --es skin walktape --ei variant 1
+adb shell am start -n com.retrodeck.app/.ui.MainActivity --es skin walktape --ei variant 1
 ```
+
+Install with `--user 0` on phones with a work/dual-app profile (e.g. Samsung Dual Messenger), otherwise adb installs a copy into every profile:
+
+```bash
+adb install -r --user 0 app/build/outputs/apk/release/app-release.apk
+```
+
+The release APK is about 2 MB (debug builds are ~16 MB and much slower).
 
 Skin ids: `clickpod pocketpet walktape console pocketboy spindisc streetbox analogwood dailyspin`
 

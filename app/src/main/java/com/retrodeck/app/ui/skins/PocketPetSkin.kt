@@ -2,6 +2,7 @@ package com.retrodeck.app.ui.skins
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -9,6 +10,8 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -96,6 +99,12 @@ val PocketPetSkin = Skin(
     device = { env -> PocketPetDevice(env) },
     widgetLayout = { w, h -> petWidgetGeo(w, h) },
     widget = { f -> drawPetWidget(f) },
+    tips = listOf(
+        "The three buttons are PREV, PLAY and NEXT.",
+        "Tap the printed shuffle and repeat icons above the screen to change play mode.",
+        "The pet dances to the real beat and naps when the music stops.",
+        "The gear icon opens themes. Tap the dotted poster to see the original cover.",
+    ),
     widgetAnim = WidgetAnim({ g, _, _ -> g.screen }, frames = 8, dt = 0.25f),
 )
 
@@ -105,14 +114,16 @@ private fun PocketPetDevice(env: SkinEnv) {
     val body = PetVariants.pick(env.variant, env.custom)
     val clock = rememberMusicClock(np.isPlaying)
     val time = rememberFrameTime()
-    val pos = rememberLivePosition(np)
+    val pos by rememberLivePositionState(np)
+    val rawImg = rememberArt(np.art)
     DeviceBox {
         val L = remember(w, h, env.form, safeTop, safeBottom) { petLayout(this, env.form) }
         Canvas(Modifier.at(Rect(0f, 0f, w, h))) { drawPetShell(L, body, np) }
         Canvas(Modifier.at(L.lcd)) {
-            drawPetLcd(np, pos, clock, time.value)
+            drawPetLcd(np, pos, clock, time.value, if (env.rawArt) rawImg else null)
             glassGlare(rrect(Rect(Offset.Zero, size), 6f), 1f)
         }
+        ArtTapZone(env) { if (np.art != null) { val d = L.lcd.width / GW; Rect(L.lcd.left + 32 * d, L.lcd.top + 10 * d, L.lcd.left + 47 * d, L.lcd.top + 25 * d) } else null }
         listOf<() -> Unit>({ env.actions.previous() }, { env.actions.playPause() }, { env.actions.next() }).forEachIndexed { i, act ->
             DomeButton(act, Modifier.at(L.buttons[i]), Color(0xFFFFD447), gloss = 0.6f)
         }
@@ -120,6 +131,7 @@ private fun PocketPetDevice(env: SkinEnv) {
         Pressable({ env.actions.toggleShuffle() }, Modifier.at(L.iconHit(2))) { p -> if (p) drawCircle(Color.Black.copy(alpha = 0.08f)) }
         Pressable({ env.actions.cycleRepeat() }, Modifier.at(L.iconHit(3))) { p -> if (p) drawCircle(Color.Black.copy(alpha = 0.08f)) }
         Pressable({ env.actions.openMenu() }, Modifier.at(L.iconHit(7))) { p -> if (p) drawCircle(Color.Black.copy(alpha = 0.08f)) }
+        MenuAnchor(env, L.iconHit(7))
     }
 }
 
@@ -233,7 +245,7 @@ private val PetSleep = listOf(
 private val Note = listOf("..##", "..#.", "..#.", "###.", "##..")
 private val Zee = listOf("###", "..#", ".#.", "###")
 
-fun DrawScope.drawPetLcd(np: NowPlaying, pos: Long, clock: MusicClock?, timeMs: Long) {
+fun DrawScope.drawPetLcd(np: NowPlaying, pos: Long, clock: MusicClock?, timeMs: Long, raw: ImageBitmap? = null) {
     drawRect(Brush.verticalGradient(listOf(LcdBg.lighten(0.08f), LcdBg, LcdBg.darken(0.06f))))
     val d = size.width / GW
     val grid = Array(GH) { BooleanArray(GW) }
@@ -249,8 +261,10 @@ fun DrawScope.drawPetLcd(np: NowPlaying, pos: Long, clock: MusicClock?, timeMs: 
     // pet
     val energy = clock?.energy ?: if (np.isPlaying) 1f else 0f
     val t = clock?.t ?: 0f
-    val beat = ((t * 118f / 60f).toInt() % 2 == 0)
-    val sway = if (energy > 0.2f) (sin(t * 3.1f) * 3).toInt() else 0
+    // dance moves follow the real music: a new pose on every detected beat, a bob on the bass
+    val beats = clock?.beats ?: 0
+    val beat = beats % 2 == 0
+    val sway = if (energy > 0.2f) intArrayOf(-2, 0, 2, 0)[beats % 4] else 0
     val bob = if (energy > 0.2f && (clock?.beat() ?: 0f) > 0.4f) -1 else 0
     val sp = when { energy < 0.2f -> PetSleep; beat -> PetDanceA; else -> PetDanceB }
     sprite(sp, (if (np.art != null) 14 else 17) + sway, 15 + bob)
@@ -267,7 +281,7 @@ fun DrawScope.drawPetLcd(np: NowPlaying, pos: Long, clock: MusicClock?, timeMs: 
     }
     if (energy < 0.2f) sprite(Zee, if (art != null) 6 else 33, 12 + ((timeMs / 600) % 2).toInt())
     else {
-        val ph = ((t * 6).toInt() % 6)
+        val ph = beats % 6 // notes float up one step per beat
         sprite(Note, 8, 22 - ph)
         if (art == null) sprite(Note, 37, 18 - (ph + 3) % 6) else sprite(Note, 3, 14 - (ph + 3) % 6)
     }
@@ -282,6 +296,8 @@ fun DrawScope.drawPetLcd(np: NowPlaying, pos: Long, clock: MusicClock?, timeMs: 
             drawRect(Dot, tl, Size(d * 0.88f, d * 0.88f))
         } else drawRect(Dot.copy(alpha = 0.05f), tl, Size(d * 0.88f, d * 0.88f))
     }
+    // plain cover instead of the dotted poster
+    if (raw != null && np.art != null) drawArtStyled(raw, Rect(33 * d, 11 * d, 46 * d, 24 * d))
 }
 
 private fun rasterText(s: String, x0: Int, y0: Int, grid: Array<BooleanArray>) {
@@ -320,7 +336,7 @@ private fun DrawScope.drawPetWidget(f: WidgetFrame) {
     val face = rrect(l.inflate(size.height * 0.08f), size.height * 0.12f)
     drawPath(face, Color(0xFFFFF4FA))
     recess(rrect(l.inflate(4f), 6f), Color(0xFF3C3C46), 4f)
-    translate(l.left, l.top) { drawIntoLcd(l.size) { drawPetLcd(f.np, f.np.livePosition(), f.clock(), f.timeMs) } }
+    translate(l.left, l.top) { drawIntoLcd(l.size) { drawPetLcd(f.np, f.np.livePosition(), f.clock(), f.timeMs, if (f.rawArt) f.np.art?.asImageBitmap() else null) } }
     f.geo.buttons.forEachIndexed { i, b ->
         domeButton(b.center, b.width / 2 / 1.16f, Color(0xFFFFD447), false, gloss = 0.6f)
         text(listOf("◀", "▶❚❚", "▶")[i], b.right + size.height * 0.02f, b.center.y + size.height * 0.025f, size.height * 0.07f, body.darken(0.55f), Faces.sansBold)

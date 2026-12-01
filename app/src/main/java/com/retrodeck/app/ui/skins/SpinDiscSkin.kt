@@ -98,6 +98,12 @@ val SpinDiscSkin = Skin(
     device = { env -> SpinDiscDevice(env) },
     widgetLayout = { w, h -> sdWidgetGeo(w, h) },
     widget = { f -> drawSdWidget(f) },
+    tips = listOf(
+        "SKIP, STOP and the blue PLAY/PAUSE key work like the real thing. Flip HOLD to lock the keys.",
+        "PLAY MODE toggles shuffle; REPEAT cycles repeat. The LCD shows SHUF / RPT.",
+        "The disc spins up and coasts to a stop on pause. The LCD shows your phone's battery.",
+        "OPEN · SKINS opens themes. Tap the disc to turn it into a picture disc.",
+    ),
     // 8 frames x 45° = one full, seamless revolution of the disc
     widgetAnim = WidgetAnim({ _, w, h -> val (c, d) = sdWidgetLid(w, h); Rect(c, d * 0.33f) }, frames = 8, dt = 45f / 280f),
 )
@@ -107,14 +113,16 @@ private fun SpinDiscDevice(env: SkinEnv) {
     val np = env.np
     val body = SdVariants.pick(env.variant, env.custom)
     val clock = rememberMusicClock(np.isPlaying, spinUpSeconds = 1.8f) // discs coast down slowly
-    val pos = rememberLivePosition(np)
+    val pos by rememberLivePositionState(np)
     val art = rememberArt(np.art)
     var hold by remember { mutableStateOf(false) }
     val battery = rememberBattery()
     DeviceBox {
         val L = remember(w, h, env.form, safeTop, safeBottom) { sdLayout(this, env.form) }
         Canvas(Modifier.at(Rect(0f, 0f, w, h))) { drawSdBody(L, body) }
-        Canvas(Modifier.at(L.window)) { drawDiscWindow(np, art, clock.t) }
+        Canvas(Modifier.at(L.window)) { drawDiscWindow(np, art, clock.t, env.rawArt) }
+        ArtTapZone(env) { L.window }
+        MenuAnchor(env, L.latch)
         Canvas(Modifier.at(L.lcd)) { drawSdLcd(np, pos, hold, battery.value) }
         val glyphs = listOf("⏮", "■", if (np.isPlaying) "❚❚" else "▶", "⏭")
         val acts = listOf<() -> Unit>({ env.actions.previous() }, { env.actions.stop() }, { env.actions.playPause() }, { env.actions.next() })
@@ -180,7 +188,7 @@ private fun DrawScope.drawSdBody(L: SdLayout, body: Color) {
 }
 
 /** Disc under smoked glass, spinning at [t]. */
-fun DrawScope.drawDiscWindow(np: NowPlaying, art: ImageBitmap?, t: Float) {
+fun DrawScope.drawDiscWindow(np: NowPlaying, art: ImageBitmap?, t: Float, raw: Boolean = false) {
     val r = size.minDimension / 2
     val c = center
     clipPath(circlePath(c, r)) {
@@ -210,6 +218,8 @@ fun DrawScope.drawDiscWindow(np: NowPlaying, art: ImageBitmap?, t: Float) {
                 for (k in 1..3) drawCircle(Color.White.copy(alpha = 0.06f), lr * (0.45f + k * 0.17f), c, style = Stroke(1.5f))
             }
             drawCircle(Color.White.copy(alpha = 0.5f), lr, c, style = Stroke(1.5f))
+            // picture-disc mode: the original cover printed across the whole disc
+            if (raw && art != null) clipPath(circlePath(c, r * 0.96f)) { drawArtStyled(art, Rect(c, r * 0.96f)) }
             // clear hub ring + center hole
             drawCircle(Color(0xFFDDE3EA).copy(alpha = 0.75f), r * 0.2f, c)
             drawCircle(Color.White.copy(alpha = 0.5f), r * 0.2f, c, style = Stroke(1.5f))
@@ -296,7 +306,7 @@ private fun DrawScope.drawSdWidget(f: WidgetFrame) {
     dropShadow(circlePath(lid, d / 2), blur = 6f, dy = 3f)
     spunMetal(lid, d / 2, body)
     val wr = d * 0.33f
-    translate(lid.x - wr, lid.y - wr) { drawIntoLcd(Size(wr * 2, wr * 2)) { drawDiscWindow(f.np, f.np.art?.asImageBitmap(), f.t) } }
+    translate(lid.x - wr, lid.y - wr) { drawIntoLcd(Size(wr * 2, wr * 2)) { drawDiscWindow(f.np, f.np.art?.asImageBitmap(), f.t, f.rawArt) } }
     val l = f.geo.screen
     recess(rrect(l.inflate(4f), 6f), Color(0xFF2A2D33), 4f)
     translate(l.left, l.top) { drawIntoLcd(l.size) { drawSdLcd(f.np, f.np.livePosition(), false, f.battery) } }

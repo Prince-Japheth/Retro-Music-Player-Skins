@@ -2,6 +2,7 @@ package com.retrodeck.app.ui.skins
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
@@ -126,10 +127,16 @@ val PocketBoySkin = Skin(
     device = { env -> PocketBoyDevice(env) },
     widgetLayout = { w, h -> handheldWidgetGeo(w, h) },
     widgetAnim = WidgetAnim({ g, _, _ -> g.screen }, frames = 8, dt = 0.12f),
+    tips = listOf(
+        "A plays / pauses. B toggles shuffle. START cycles repeat.",
+        "D-pad: left / right skip songs, up / down change volume.",
+        "The EQ bars move with the actual music.",
+        "Tap the cover on the screen to switch between 4-shade green and the original image.",
+    ),
     widget = { f ->
         val body = PbVariants.pick(f.variant, f.custom)
         val art = f.np.art?.let { ArtCache.posterize(it, 48, intArrayOf(G0.toArgb(), G1.toArgb(), G2.toArgb(), G3.toArgb())).asImageBitmap() }
-        drawHandheldWidget(f, body, BoyBezel, Maroon, Color(0xFF2A2A2E), Navy) { drawDmgLcd(f.np, f.np.livePosition(), art, f.clock(), f.timeMs) }
+        drawHandheldWidget(f, body, BoyBezel, Maroon, Color(0xFF2A2A2E), Navy) { drawDmgLcd(f.np, f.np.livePosition(), art, f.clock(), f.timeMs, if (f.rawArt) f.np.art?.asImageBitmap() else null) }
     },
 )
 
@@ -138,7 +145,8 @@ private fun PocketBoyDevice(env: SkinEnv) {
     val np = env.np
     val body = PbVariants.pick(env.variant, env.custom)
     val dark = body.luminance() < 0.3f
-    val pos = rememberLivePosition(np)
+    val pos by rememberLivePositionState(np)
+    val rawImg = rememberArt(np.art)
     val time = rememberFrameTime()
     val clock = rememberMusicClock(np.isPlaying)
     val art = rememberPosterized(np.art, 48, intArrayOf(G0.toArgb(), G1.toArgb(), G2.toArgb(), G3.toArgb()))
@@ -151,9 +159,10 @@ private fun PocketBoyDevice(env: SkinEnv) {
             drawBoyShell(L, body, dark, env.form is Form.Landscape, battery.value.percent <= 15)
         }
         Canvas(Modifier.at(L.lcd)) {
-            clipRect { drawDmgLcd(np, pos, art, clock, time.value) }
+            clipRect { drawDmgLcd(np, pos, art, clock, time.value, if (env.rawArt) rawImg else null) }
             glassGlare(rrect(Rect(Offset.Zero, size), 2f), 0.6f)
         }
+        ArtTapZone(env) { val vp = L.lcd.width / 160f; Rect(L.lcd.left + 6 * vp, L.lcd.top + 18 * vp, L.lcd.left + 58 * vp, L.lcd.top + 70 * vp) }
         DPadControl(Modifier.at(L.dpad), Color(0xFF2A2A2E)) { arm ->
             when (arm) { 0 -> env.actions.volumeUp(); 1 -> env.actions.next(); 2 -> env.actions.volumeDown(); else -> env.actions.previous() }
         }
@@ -161,6 +170,7 @@ private fun PocketBoyDevice(env: SkinEnv) {
         DomeButton({ env.actions.toggleShuffle() }, Modifier.at(L.b), Maroon, gloss = 0.4f)
         val rot = if (L.angled) -25f else 0f
         PillButton({ env.actions.openMenu() }, Modifier.at(L.select).rotate(rot), pillColor)
+        MenuAnchor(env, L.select)
         PillButton({ env.actions.cycleRepeat() }, Modifier.at(L.start).rotate(rot), pillColor)
     }
 }
@@ -244,7 +254,7 @@ private fun DrawScope.drawBoyShell(L: PbLayout, body: Color, dark: Boolean, land
 
 // ------------------------------------------------------------------ the LCD (160 x 144 virtual pixels)
 
-fun DrawScope.drawDmgLcd(np: NowPlaying, pos: Long, art: ImageBitmap?, clock: MusicClock?, timeMs: Long) {
+fun DrawScope.drawDmgLcd(np: NowPlaying, pos: Long, art: ImageBitmap?, clock: MusicClock?, timeMs: Long, raw: ImageBitmap? = null) {
     val vp = size.width / 160f
     drawRect(G2)
     // unlit-pixel grid (the screen's characteristic texture)
@@ -263,7 +273,9 @@ fun DrawScope.drawDmgLcd(np: NowPlaying, pos: Long, art: ImageBitmap?, clock: Mu
         rect(G0, 6f, 13f, 148f, 1f)
         // art
         rect(G0, 6f, 18f, 52f, 52f)
-        if (art != null) {
+        if (raw != null) {
+            drawArt(raw, Rect(8 * vp, 20 * vp, 56 * vp, 68 * vp), np.album)
+        } else if (art != null) {
             drawImage(
                 art, dstOffset = androidx.compose.ui.unit.IntOffset((8 * vp).toInt(), (20 * vp).toInt()),
                 dstSize = androidx.compose.ui.unit.IntSize((48 * vp).toInt(), (48 * vp).toInt()), filterQuality = androidx.compose.ui.graphics.FilterQuality.None,

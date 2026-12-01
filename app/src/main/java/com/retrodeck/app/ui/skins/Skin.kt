@@ -31,6 +31,8 @@ interface PlayerActions {
     fun cycleRepeat()
     /** Cycle the device's colorway (e.g. SELECT on the handhelds). */
     fun nextVariant()
+    /** Flip between the device-styled cover and the original image. */
+    fun toggleRawArt()
 }
 
 @Stable
@@ -39,12 +41,28 @@ class SkinEnv(
     val actions: PlayerActions,
     val form: Form,
     val variant: Int,
-    /** User-picked body color (overrides the colorway) or null. */
+    /** User-picked (or album-derived) body color, overriding the colorway; null = use the colorway. */
     val custom: Color? = null,
+    /** Show album art plainly instead of in the device's own style (toggled by tapping the art). */
+    val rawArt: Boolean = false,
+    /** Skins report where their "open the theme menu" control is, for first-visit tips. */
+    val onMenuAnchor: (Rect) -> Unit = {},
 )
 
 @Immutable
 data class Variant(val name: String, val swatch: Color)
+
+/** Colorway index meaning "the user's custom color". */
+const val VARIANT_CUSTOM = -1
+/** Colorway index meaning "follow the album art". */
+const val VARIANT_DYNAMIC = -2
+
+/** Body color override for a skin: custom pick, color from the album art, or null (use the colorway). */
+fun resolveBodyColor(variant: Int, customArgb: Int?, art: android.graphics.Bitmap?): Color? = when (variant) {
+    VARIANT_CUSTOM -> customArgb?.let { Color(it) }
+    VARIANT_DYNAMIC -> art?.let { Color(com.retrodeck.app.media.ArtCache.dynamicColor(it)) }
+    else -> null
+}
 
 /** The device's main color: the user's custom pick if set, else the selected colorway. */
 fun List<Variant>.pick(variant: Int, custom: Color?): Color = custom ?: this[variant.mod(size)].swatch
@@ -67,6 +85,14 @@ class WidgetFrame(
     val timeMs: Long = 0L,
     val battery: com.retrodeck.app.media.Battery = com.retrodeck.app.media.Battery(100, false),
     val custom: Color? = null,
+    /** Real audio band levels captured for this frame (null = silent). */
+    val levels: FloatArray? = null,
+    /** Which beat this frame is on (pose for dancers). */
+    val beatIndex: Int = 0,
+    /** 0..1 position in the animation loop — for scrolling tickers that must loop seamlessly. */
+    val phase: Float = 0f,
+    /** Show the album art as-is instead of in the device's style. */
+    val rawArt: Boolean = false,
 )
 
 /**
@@ -95,6 +121,10 @@ class Skin(
     /** Paints the home-screen widget as a miniature of this device. */
     val widget: DrawScope.(WidgetFrame) -> Unit,
     val widgetAnim: WidgetAnim? = null,
+    /** More animated regions (e.g. a scrolling title ticker), layered over [widgetAnim] in order. */
+    val widgetExtraAnims: List<WidgetAnim> = emptyList(),
+    /** First-visit tips: what each control does on this device. */
+    val tips: List<String> = emptyList(),
 )
 
 object SkinCatalog {

@@ -2,6 +2,7 @@ package com.retrodeck.app.ui.skins
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -133,6 +134,12 @@ val PocketColorSkin = Skin(
     device = { env -> PocketColorDevice(env) },
     widgetLayout = { w, h -> pcWidgetGeo(w, h) },
     widget = { f -> drawPcWidget(f) },
+    tips = listOf(
+        "A plays / pauses. B toggles shuffle. START cycles repeat (off, all, one).",
+        "D-pad: left / right skip songs, up / down change volume.",
+        "SELECT cycles this console's colors.",
+        "Tap the cover on the screen to switch between pixel art and the original image.",
+    ),
     widgetAnim = WidgetAnim({ g, _, _ -> g.screen }, frames = 8, dt = 0.12f),
 )
 
@@ -140,7 +147,8 @@ val PocketColorSkin = Skin(
 private fun PocketColorDevice(env: SkinEnv) {
     val np = env.np
     val body = PcVariants.pick(env.variant, env.custom)
-    val pos = rememberLivePosition(np)
+    val pos by rememberLivePositionState(np)
+    val rawImg = rememberArt(np.art)
     val time = rememberFrameTime()
     val art = rememberPixelated(np.art, 56, 5)
     val placeholder = remember(np.album, np.title) { pixelPlaceholder(np.album.ifBlank { np.title }, 28) }
@@ -159,11 +167,12 @@ private fun PocketColorDevice(env: SkinEnv) {
         }
         // ---- live LCD
         Canvas(Modifier.at(L.lcd)) {
-            clipRect { drawPocketColorLcd(np, pos, art ?: placeholder, time.value) }
+            clipRect { drawPocketColorLcd(np, pos, art ?: placeholder, time.value, if (env.rawArt) rawImg else null) }
             lcdGrid(Rect(Offset.Zero, size), size.width / 160f, Color.Black.copy(alpha = 0.06f))
             glassGlare(rrect(Rect(Offset.Zero, size), 2f), 0.8f)
         }
         // ---- controls
+        ArtTapZone(env) { val vp = L.lcd.width / 160f; Rect(L.lcd.left + 50 * vp, L.lcd.top + 8 * vp, L.lcd.left + 110 * vp, L.lcd.top + 68 * vp) }
         DPadControl(Modifier.at(L.dpad), ButtonDark) { arm ->
             when (arm) { 0 -> env.actions.volumeUp(); 1 -> env.actions.next(); 2 -> env.actions.volumeDown(); else -> env.actions.previous() }
         }
@@ -172,6 +181,7 @@ private fun PocketColorDevice(env: SkinEnv) {
         PillButton({ env.actions.nextVariant() }, Modifier.at(L.select), Color(0xFF3B3A40))
         PillButton({ env.actions.cycleRepeat() }, Modifier.at(L.start), Color(0xFF3B3A40))
         PillButton({ env.actions.openMenu() }, Modifier.at(L.menu), Color(0xFF3B3A40))
+        MenuAnchor(env, L.menu)
     }
 }
 
@@ -233,7 +243,7 @@ private val Sky = listOf(Color(0xFF8FD3FF), Color(0xFF7CC4F7), Color(0xFF68B3EE)
 private val Cream = Color(0xFFF8F4E3)
 private val LcdInk = Color(0xFF202030)
 
-fun DrawScope.drawPocketColorLcd(np: NowPlaying, pos: Long, art: ImageBitmap?, timeMs: Long) {
+fun DrawScope.drawPocketColorLcd(np: NowPlaying, pos: Long, art: ImageBitmap?, timeMs: Long, raw: ImageBitmap? = null) {
     val vp = size.width / 160f
     fun r(x: Float, y: Float, w: Float, h: Float) = Rect(x * vp, y * vp, (x + w) * vp, (y + h) * vp)
     // sky bands
@@ -262,7 +272,7 @@ fun DrawScope.drawPocketColorLcd(np: NowPlaying, pos: Long, art: ImageBitmap?, t
     val ar = r(50f, 8f, 60f, 60f)
     drawRect(LcdInk, ar.topLeft, ar.size)
     drawRect(Color.White, r(51f, 9f, 58f, 58f).topLeft, r(51f, 9f, 58f, 58f).size)
-    drawArt(art, r(53f, 11f, 54f, 54f), np.album.ifBlank { np.title }, pixelated = true)
+    if (raw != null) drawArt(raw, r(53f, 11f, 54f, 54f), np.album) else drawArt(art, r(53f, 11f, 54f, 54f), np.album.ifBlank { np.title }, pixelated = true)
     // dialog box
     val box = r(3f, 75f, 154f, 66f)
     drawRect(LcdInk, box.topLeft, box.size)
@@ -307,6 +317,6 @@ private fun DrawScope.drawPcWidget(f: WidgetFrame) {
     val body = PcVariants.pick(f.variant, f.custom)
     val art = f.np.art?.let { ArtCache.pixelate(it, 56, 5).asImageBitmap() } ?: pixelPlaceholder(f.np.album.ifBlank { f.np.title }, 28)
     drawHandheldWidget(f, body, Bezel, ButtonDark, ButtonDark, body.darken(0.5f)) {
-        drawPocketColorLcd(f.np, f.np.livePosition(), art, f.timeMs)
+        drawPocketColorLcd(f.np, f.np.livePosition(), art, f.timeMs, if (f.rawArt) f.np.art?.asImageBitmap() else null)
     }
 }

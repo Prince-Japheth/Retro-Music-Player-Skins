@@ -2,6 +2,7 @@ package com.retrodeck.app.ui.skins
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -115,6 +116,12 @@ val AnalogWoodSkin = Skin(
     device = { env -> AnalogWoodDevice(env) },
     widgetLayout = { w, h -> awWidgetGeo(w, h) },
     widget = { f -> drawAwWidget(f) },
+    tips = listOf(
+        "Toggles: ◀◀ PLAY ▶▶ skip and play; SHUFFLE and REPEAT light lamps in the dial; SKINS opens themes.",
+        "Turn VOLUME for volume. Turn TUNING to scrub through the song; the dial needle shows where you are.",
+        "The VU meters swing with the actual music.",
+        "Tap the dial glass to see the cover in full color.",
+    ),
 )
 
 @Composable
@@ -122,12 +129,13 @@ private fun AnalogWoodDevice(env: SkinEnv) {
     val np = env.np
     val fin = awFinish(env.variant, env.custom)
     val clock = rememberMusicClock(np.isPlaying, spinUpSeconds = 0.9f)
-    val pos = rememberLivePosition(np)
+    val pos by rememberLivePositionState(np)
     val time = rememberFrameTime()
     DeviceBox {
         val L = remember(w, h, env.form, safeTop, safeBottom) { awLayout(this, env.form) }
         Canvas(Modifier.at(Rect(0f, 0f, w, h))) { drawAwBody(L, fin, np) }
-        Canvas(Modifier.at(L.dial)) { drawDial(np, pos, fin, time.value) }
+        Canvas(Modifier.at(L.dial)) { drawDial(np, pos, fin, time.value, env.rawArt) }
+        ArtTapZone(env) { if (np.art != null) L.dial else null }
         L.meters.forEachIndexed { i, r -> Canvas(Modifier.at(r)) { drawVu(if (i == 0) "LEFT" else "RIGHT", clock, i * 3) } }
         KnobControl(Modifier.at(L.volume), 28f, fin.plate.lighten(0.3f)) { d -> if (d > 0) env.actions.volumeUp() else env.actions.volumeDown() }
         KnobControl(Modifier.at(L.tuning), 14f, fin.plate.lighten(0.3f)) { d -> env.actions.seekBy(d * 5_000L) }
@@ -137,6 +145,7 @@ private fun AnalogWoodDevice(env: SkinEnv) {
         )
         val ups = listOf(false, np.isPlaying, false, np.shuffle, np.repeat != com.retrodeck.app.media.Repeat.Off, false)
         L.toggles.forEachIndexed { i, r -> ToggleControl(acts[i], Modifier.at(r), up = ups[i]) }
+        MenuAnchor(env, L.toggles[5])
         Pressable({ env.actions.playPause() }, Modifier.at(L.power)) { pressed ->
             val rr = rrect(Rect(Offset.Zero, size), size.height * 0.2f)
             if (!pressed) dropShadow(rr, blur = 6f, dy = 4f)
@@ -205,7 +214,7 @@ private fun DrawScope.drawWood(r: Rect) {
 }
 
 /** Backlit tuning dial: the needle sweeps the FM scale as the song plays; RDS-style text strip below. */
-private fun DrawScope.drawDial(np: NowPlaying, pos: Long, fin: AwFinish, timeMs: Long) {
+private fun DrawScope.drawDial(np: NowPlaying, pos: Long, fin: AwFinish, timeMs: Long, raw: Boolean = false) {
     drawRect(Brush.verticalGradient(listOf(Color(0xFF05080A), Color(0xFF0A1418), Color(0xFF05080A))))
     val glowC = fin.dial
     drawRect(Brush.verticalGradient(listOf(Color.Transparent, glowC.copy(alpha = 0.10f), Color.Transparent), 0f, size.height * 0.6f))
@@ -213,7 +222,7 @@ private fun DrawScope.drawDial(np: NowPlaying, pos: Long, fin: AwFinish, timeMs:
     np.art?.asImageBitmap()?.let { img ->
         val side = size.height * 1.1f
         val r = Rect(size.width * 0.6f - side / 2, size.height / 2 - side / 2, size.width * 0.6f + side / 2, size.height / 2 + side / 2)
-        drawArtStyled(img, r, alpha = 0.42f, filter = monoTint(glowC), blend = androidx.compose.ui.graphics.BlendMode.Screen)
+        if (raw) drawArtStyled(img, r, alpha = 0.85f) else drawArtStyled(img, r, alpha = 0.42f, filter = monoTint(glowC), blend = androidx.compose.ui.graphics.BlendMode.Screen)
         drawRect(Brush.horizontalGradient(listOf(Color(0xFF05080A), Color.Transparent, Color.Transparent, Color(0xFF05080A)), r.left, r.right), r.topLeft, r.size)
     }
     val l = size.width * 0.1f
@@ -308,7 +317,7 @@ private fun DrawScope.drawAwWidget(f: WidgetFrame) {
     brushedMetal(rrect(Rect(cheek, 0f, size.width - cheek, size.height), 0f), fin.plate, 0.5f)
     val d = f.geo.screen
     recess(rrect(d.inflate(3f), 3f), Color.Black, 3f)
-    translate(d.left, d.top) { drawIntoLcd(d.size) { drawDial(f.np, f.np.livePosition(), fin, f.timeMs) } }
+    translate(d.left, d.top) { drawIntoLcd(d.size) { drawDial(f.np, f.np.livePosition(), fin, f.timeMs, f.rawArt) } }
     knob(Offset(size.width * 0.17f, size.height * 0.77f), size.height * 0.15f, 0f, fin.plate.lighten(0.3f))
     knob(Offset(size.width * 0.83f, size.height * 0.77f), size.height * 0.15f, 30f, fin.plate.lighten(0.3f))
     val labels = listOf("◀◀", if (f.np.isPlaying) "PAUSE" else "PLAY", "▶▶")

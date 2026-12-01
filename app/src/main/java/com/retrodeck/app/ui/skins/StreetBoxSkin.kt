@@ -2,6 +2,7 @@ package com.retrodeck.app.ui.skins
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -111,7 +112,19 @@ val StreetBoxSkin = Skin(
     device = { env -> StreetBoxDevice(env) },
     widgetLayout = { w, h -> sbWidgetGeo(w, h) },
     widget = { f -> drawSbWidget(f) },
-    widgetAnim = WidgetAnim({ _, w, h -> Rect(0f, 0f, w, h) }, frames = 6, dt = 0.085f), // 6 x 85 ms ≈ one beat
+    // woofers + analyzer replay the last moments of the real audio; the title strip scrolls in its own loop
+    widgetAnim = WidgetAnim({ _, w, h -> val (c, r) = sbWidgetSpeaker(w, h, 0); Rect(c, r * 1.07f) }, frames = 6, dt = 0.085f),
+    widgetExtraAnims = listOf(
+        WidgetAnim({ _, w, h -> val (c, r) = sbWidgetSpeaker(w, h, 1); Rect(c, r * 1.07f) }, frames = 6, dt = 0.085f),
+        WidgetAnim({ g, _, _ -> val d = g.screen; Rect(d.left, d.top + d.height * 0.3f, d.right, d.bottom) }, frames = 6, dt = 0.085f),
+        WidgetAnim({ g, _, _ -> val d = g.screen; Rect(d.left, d.top, d.right, d.top + d.height * 0.3f) }, frames = 24, dt = 0f),
+    ),
+    tips = listOf(
+        "Top keys: REW, PLAY, F.FWD, STOP and volume.",
+        "SHUFFLE and REPEAT light up when on; SKINS opens the theme menu.",
+        "The woofers and the spectrum analyzer react to the actual music.",
+        "Tap the cover on the cassette label to see the original image.",
+    ),
 )
 
 @Composable
@@ -120,26 +133,28 @@ private fun StreetBoxDevice(env: SkinEnv) {
     val body = SbVariants.pick(env.variant, env.custom)
     val clock = rememberMusicClock(np.isPlaying, spinUpSeconds = 0.25f)
     val time = rememberFrameTime()
-    val pos = rememberLivePosition(np)
+    val pos by rememberLivePositionState(np)
     DeviceBox {
         val L = remember(w, h, env.form, safeTop, safeBottom) { sbLayout(this, env.form) }
         Canvas(Modifier.at(Rect(0f, 0f, w, h))) { drawSbBody(L, body) }
         Canvas(Modifier.at(L.display)) { drawVfd(np, pos, clock, time.value) }
         Canvas(Modifier.at(L.deck)) {
             val local = Rect(L.tape.left - L.deck.left, L.tape.top - L.deck.top, L.tape.right - L.deck.left, L.tape.bottom - L.deck.top)
-            drawDoor(local, np, np.progress(), clock.t)
+            drawDoor(local, np, np.progress(), clock.t, env.rawArt)
         }
         L.speakers.forEach { c ->
             Canvas(Modifier.at(Rect(c, L.spR))) { drawWoofer(clock.beat(), clock.energy) }
         }
         val k = listOf("◀◀" to "REW", "▶" to "PLAY", "▶▶" to "F.FWD", "■" to "STOP", "–" to "VOL", "+" to "VOL")
         val acts = listOf<() -> Unit>({ env.actions.previous() }, { env.actions.playPause() }, { env.actions.next() }, { env.actions.stop() }, { env.actions.volumeDown() }, { env.actions.volumeUp() })
+        ArtTapZone(env) { if (np.art != null) cassetteArtRect(L.tape) else null }
         val mk = L.modeKeys
         val keyFace = Color(0xFF2E3036)
         RubberKey({ env.actions.toggleShuffle() }, Modifier.at(mk[0]), keyFace, "SHUFFLE", ChromeHi, lit = np.shuffle,
             icon = { c, sz, col -> shuffleIcon(c, sz, col) })
         RubberKey({ env.actions.cycleRepeat() }, Modifier.at(mk[1]), keyFace, if (np.repeat == com.retrodeck.app.media.Repeat.One) "REPEAT 1" else "REPEAT", ChromeHi,
             lit = np.repeat != com.retrodeck.app.media.Repeat.Off, icon = { c, sz, col -> repeatIcon(c, sz, col) })
+        MenuAnchor(env, mk[2])
         RubberKey({ env.actions.openMenu() }, Modifier.at(mk[2]), keyFace, "SKINS", ChromeHi, icon = { c, sz, col ->
             drawRect(col, c - Offset(sz * 0.45f, sz * 0.3f), Size(sz * 0.9f, sz * 0.12f))
             drawRect(col, c - Offset(sz * 0.45f, sz * 0.05f), Size(sz * 0.9f, sz * 0.12f))
@@ -211,7 +226,7 @@ private fun DrawScope.drawWoofer(beat: Float, energy: Float) {
 }
 
 /** Vacuum-fluorescent display: dot-matrix title + 16-band analyzer + tuner readout. */
-fun DrawScope.drawVfd(np: NowPlaying, pos: Long, clock: MusicClock?, timeMs: Long) {
+fun DrawScope.drawVfd(np: NowPlaying, pos: Long, clock: MusicClock?, timeMs: Long, phase: Float? = null) {
     drawRect(Color(0xFF040708))
     drawRect(Brush.verticalGradient(listOf(Color(0xFF0B1A1C), Color(0xFF030506))))
     val px = size.height / 30f
@@ -219,7 +234,7 @@ fun DrawScope.drawVfd(np: NowPlaying, pos: Long, clock: MusicClock?, timeMs: Lon
     with(PixelFont) {
         val title = PixelFont.clean(if (np.hasTrack) "${np.title} * ${np.artist}".uppercase() else "TUNE IN * PLAY SOMETHING").plus("     ")
         val tw = PixelFont.width(title, px)
-        val off = marquee(timeMs, tw, size.width * 0.96f, px * 18)
+        val off = if (phase != null && tw > size.width * 0.96f) phase * (tw + size.width * 0.3f) else marquee(timeMs, tw, size.width * 0.96f, px * 18)
         clipRect(size.width * 0.02f, 0f, size.width * 0.98f, px * 9) {
             drawPixelText(title, Offset(size.width * 0.02f - off, px * 1.2f), px, Vfd)
             if (off > 0f) drawPixelText(title, Offset(size.width * 0.02f - off + tw + size.width * 0.3f, px * 1.2f), px, Vfd)
@@ -256,6 +271,12 @@ fun DrawScope.drawVfd(np: NowPlaying, pos: Long, clock: MusicClock?, timeMs: Lon
 
 // ------------------------------------------------------------------ widget: mini boombox
 
+/** Center and radius of widget speaker [i] (0 = left, 1 = right). */
+private fun sbWidgetSpeaker(w: Float, h: Float, i: Int): Pair<Offset, Float> {
+    val spR = min(h * 0.34f, w * 0.12f)
+    return (if (i == 0) Offset(h * 0.07f + spR, h / 2) else Offset(w - h * 0.07f - spR, h / 2)) to spR
+}
+
 private fun sbWidgetGeo(w: Float, h: Float): WidgetGeometry {
     val spR = min(h * 0.34f, w * 0.12f)
     val cl = spR * 2 + h * 0.14f
@@ -278,7 +299,7 @@ private fun DrawScope.drawSbWidget(f: WidgetFrame) {
     }
     val d = f.geo.screen
     recess(rrect(d.inflate(3f), 4f), Color.Black, 3f)
-    translate(d.left, d.top) { drawIntoLcd(d.size) { drawVfd(f.np, f.np.livePosition(), f.clock(), f.timeMs) } }
+    translate(d.left, d.top) { drawIntoLcd(d.size) { drawVfd(f.np, f.np.livePosition(), f.clock(), f.timeMs, f.phase) } }
     val glyphs = listOf("◀◀", if (f.np.isPlaying) "❚❚" else "▶", "▶▶")
     f.geo.buttons.forEachIndexed { i, k ->
         pianoKey(k, if (i == 1) Red else ChromeHi, false, k.height * 0.16f, latched = i == 1 && f.np.isPlaying)

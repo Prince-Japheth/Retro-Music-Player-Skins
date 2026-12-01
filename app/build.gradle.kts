@@ -20,7 +20,9 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // Signed with the local debug key so it can be installed for testing; use a real key for the Play Store.
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
     compileOptions {
@@ -46,5 +48,6 @@ dependencies {
     implementation("androidx.window:window:1.3.0")
     implementation("androidx.glance:glance-appwidget:1.1.1")
     implementation("androidx.media:media:1.7.0")
+    implementation("androidx.palette:palette-ktx:1.0.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 }

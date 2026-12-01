@@ -1,33 +1,30 @@
 package com.retrodeck.app.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -44,16 +41,32 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -64,9 +77,13 @@ import com.retrodeck.app.media.NowPlaying
 import com.retrodeck.app.media.PlayerRepository
 import com.retrodeck.app.ui.skins.Form
 import com.retrodeck.app.ui.skins.PlayerActions
+import com.retrodeck.app.ui.skins.Skin
 import com.retrodeck.app.ui.skins.SkinCatalog
 import com.retrodeck.app.ui.skins.SkinEnv
 import com.retrodeck.app.ui.skins.Txt
+import com.retrodeck.app.ui.skins.VARIANT_CUSTOM
+import com.retrodeck.app.ui.skins.VARIANT_DYNAMIC
+import com.retrodeck.app.ui.skins.resolveBodyColor
 
 @Composable
 fun PlayerScreen(
@@ -76,13 +93,15 @@ fun PlayerScreen(
     customs: Map<String, Int>,
     tabletop: Form.Tabletop?,
     accessGranted: Boolean,
-    demo: Boolean,
+    audioGranted: Boolean,
     onGrantAccess: () -> Unit,
-    onToggleDemo: () -> Unit,
+    onRequestAudio: () -> Unit,
     onAddWidget: (() -> Unit)?,
 ) {
     val context = LocalContext.current
     var pickerOpen by rememberSaveable { mutableStateOf(false) }
+    var menuAnchor by remember { mutableStateOf<Rect?>(null) }
+    val flags by SkinPrefs.flags.collectAsState()
     val skin = SkinCatalog.byId(skinId)
     val actions = remember(context) {
         object : PlayerActions {
@@ -97,9 +116,11 @@ fun PlayerScreen(
             override fun openMenu() { pickerOpen = true }
             override fun toggleShuffle() = PlayerRepository.toggleShuffle()
             override fun cycleRepeat() = PlayerRepository.cycleRepeat()
+            override fun toggleRawArt() = SkinPrefs.toggleFlag("raw_" + SkinPrefs.skinId.value)
             override fun nextVariant() {
                 val s = SkinCatalog.byId(SkinPrefs.skinId.value)
-                if (s.variants.size > 1) SkinPrefs.selectVariant(s.id, (SkinPrefs.variantOf(s.id) + 1) % s.variants.size)
+                val cur = SkinPrefs.variantOf(s.id)
+                if (s.variants.size > 1) SkinPrefs.selectVariant(s.id, if (cur < 0) 0 else (cur + 1) % s.variants.size)
             }
         }
     }
@@ -109,12 +130,26 @@ fun PlayerScreen(
         BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
             val form = tabletop ?: if (maxWidth > maxHeight) Form.Landscape else Form.Portrait
             val v = variants[s.id] ?: 0
-            s.device(SkinEnv(np, actions, form, v, if (v < 0) customs[s.id]?.let { Color(it) } else null))
+            s.device(
+                SkinEnv(
+                    np, actions, form, v,
+                    custom = resolveBodyColor(v, customs[s.id], np.art),
+                    rawArt = "raw_${s.id}" in flags,
+                    onMenuAnchor = { if (s.id == skinId) menuAnchor = it },
+                ),
+            )
         }
     }
 
-    if (!accessGranted && !np.hasTrack && !demo && !pickerOpen) {
-        Onboarding(onGrantAccess, onToggleDemo)
+    // First-run flow: notification access → visualizer permission → this skin's tips.
+    when {
+        pickerOpen -> Unit
+        !accessGranted && !np.hasTrack -> Onboarding(onGrantAccess)
+        !audioGranted && "asked_audio" !in flags -> AudioPrompt(
+            onAllow = { SkinPrefs.setFlag("asked_audio", true); onRequestAudio() },
+            onSkip = { SkinPrefs.setFlag("asked_audio", true) },
+        )
+        "tips_${skin.id}" !in flags && skin.tips.isNotEmpty() -> TipsOverlay(skin, menuAnchor) { SkinPrefs.setFlag("tips_${skin.id}", true) }
     }
 
     AnimatedVisibility(pickerOpen, enter = fadeIn() + slideInVertically { it / 3 }, exit = fadeOut() + slideOutVertically { it / 3 }) {
@@ -123,14 +158,14 @@ fun PlayerScreen(
             current = skinId,
             variants = variants,
             customs = customs,
+            art = np.art,
             accessGranted = accessGranted,
-            demo = demo,
             onPick = { SkinPrefs.select(it); pickerOpen = false },
-            onVariant = { id, v -> SkinPrefs.select(id); SkinPrefs.selectVariant(id, v) },
+            onVariant = { id, v -> SkinPrefs.select(id); SkinPrefs.selectVariant(id, v); pickerOpen = false },
+            onCustom = { id, argb -> SkinPrefs.select(id); SkinPrefs.setCustomColor(id, argb); pickerOpen = false },
             onDismiss = { pickerOpen = false },
             onAddWidget = onAddWidget,
             onGrantAccess = onGrantAccess,
-            onToggleDemo = onToggleDemo,
         )
     }
 }
@@ -149,7 +184,7 @@ private fun Chip(text: String, modifier: Modifier = Modifier, highlight: Boolean
 }
 
 @Composable
-private fun Onboarding(onGrant: () -> Unit, onDemo: () -> Unit) {
+private fun Card(content: @Composable () -> Unit) {
     Box(
         Modifier
             .fillMaxSize()
@@ -160,36 +195,90 @@ private fun Onboarding(onGrant: () -> Unit, onDemo: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         Column(
-            Modifier
-                .widthIn(max = 420.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(Color(0xFF1C1D22))
-                .padding(24.dp),
+            Modifier.widthIn(max = 420.dp).clip(RoundedCornerShape(24.dp)).background(Color(0xFF1C1D22)).padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
+        ) { content() }
+    }
+}
+
+@Composable
+private fun PrimaryButton(text: String, onClick: () -> Unit) = Box(
+    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFFFF5A36)).clickable(onClick = onClick).padding(vertical = 14.dp),
+    contentAlignment = Alignment.Center,
+) { Txt(text, TextStyle(color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)) }
+
+@Composable
+private fun SecondaryButton(text: String, onClick: () -> Unit) = Box(
+    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).border(1.dp, Color(0xFF3A3C44), RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(vertical = 14.dp),
+    contentAlignment = Alignment.Center,
+) { Txt(text, TextStyle(color = Color.White, fontSize = 15.sp)) }
+
+private val Body = TextStyle(color = Color(0xFFCFD2DA), fontSize = 15.sp, textAlign = TextAlign.Center, lineHeight = 21.sp)
+private val Small = TextStyle(color = Color(0xFF8E93A0), fontSize = 13.sp, textAlign = TextAlign.Center, lineHeight = 18.sp)
+
+@Composable
+private fun Onboarding(onGrant: () -> Unit) = Card {
+    Txt("RetroDeck", TextStyle(color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Black))
+    Spacer(Modifier.height(10.dp))
+    Txt("Play music in Spotify (or any player) and your phone becomes a retro device you can actually press, spin and scrub.", Body, maxLines = 6)
+    Spacer(Modifier.height(10.dp))
+    Txt("To see what's playing, Android needs you to allow notification access. RetroDeck only reads the now-playing card — never your messages.", Small, maxLines = 6)
+    Spacer(Modifier.height(20.dp))
+    PrimaryButton("Allow access", onGrant)
+}
+
+@Composable
+private fun AudioPrompt(onAllow: () -> Unit, onSkip: () -> Unit) = Card {
+    Txt("Make it move to your music", TextStyle(color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center), maxLines = 2)
+    Spacer(Modifier.height(10.dp))
+    Txt("EQ bars, VU needles, boombox woofers and the pocket pet's dance all react to the real sound — not random wiggles.", Body, maxLines = 6)
+    Spacer(Modifier.height(10.dp))
+    Txt("Android calls this a microphone/audio permission. RetroDeck only reads the level of what your phone is playing; nothing is recorded, saved or sent.", Small, maxLines = 6)
+    Spacer(Modifier.height(20.dp))
+    PrimaryButton("Allow", onAllow)
+    Spacer(Modifier.height(10.dp))
+    SecondaryButton("Not now", onSkip)
+}
+
+/** First visit to a skin: what its controls do, with a pulsing ring around the theme-menu control. */
+@Composable
+private fun TipsOverlay(skin: Skin, anchor: Rect?, onDone: () -> Unit) {
+    val pulse by rememberInfiniteTransition(label = "pulse").animateFloat(0f, 1f, infiniteRepeatable(tween(1100), RepeatMode.Restart), label = "p")
+    val density = LocalDensity.current
+    BoxWithConstraints(
+        Modifier
+            .fillMaxSize()
+            .clickable(remember { MutableInteractionSource() }, null) {}
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .drawBehind {
+                drawRect(Color.Black.copy(alpha = 0.7f))
+                anchor?.let { a ->
+                    val r = maxOf(a.width, a.height) * 0.75f + 10f
+                    drawCircle(Color.Black, r, a.center, blendMode = BlendMode.Clear) // spotlight
+                    drawCircle(Color(0xFFFF5A36), r + 6f, a.center, style = Stroke(4f))
+                    drawCircle(Color(0xFFFF5A36).copy(alpha = 1f - pulse), r + 6f + pulse * 40f, a.center, style = Stroke(3f))
+                }
+            },
+    ) {
+        val anchorInTop = anchor != null && with(density) { anchor.center.y.toDp() } < maxHeight / 2
+        Column(
+            Modifier
+                .align(if (anchorInTop) Alignment.BottomCenter else Alignment.TopCenter)
+                .safeDrawingPadding()
+                .padding(20.dp)
+                .widthIn(max = 440.dp)
+                .clip(RoundedCornerShape(22.dp))
+                .background(Color(0xFF1C1D22))
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Txt("RetroDeck", TextStyle(color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Black))
-            Spacer(Modifier.height(10.dp))
-            Txt(
-                "Play music in Spotify (or any player) and your phone becomes a retro device you can actually press, spin and scrub.",
-                TextStyle(color = Color(0xFFCFD2DA), fontSize = 15.sp, textAlign = TextAlign.Center, lineHeight = 21.sp),
-                maxLines = 6,
-            )
-            Spacer(Modifier.height(10.dp))
-            Txt(
-                "To see what's playing, Android needs you to allow notification access. RetroDeck only reads the now-playing card — never your messages.",
-                TextStyle(color = Color(0xFF8E93A0), fontSize = 13.sp, textAlign = TextAlign.Center, lineHeight = 18.sp),
-                maxLines = 6,
-            )
-            Spacer(Modifier.height(20.dp))
-            Box(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFFFF5A36)).clickable(onClick = onGrant).padding(vertical = 14.dp),
-                contentAlignment = Alignment.Center,
-            ) { Txt("Allow access", TextStyle(color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)) }
-            Spacer(Modifier.height(10.dp))
-            Box(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).border(1.dp, Color(0xFF3A3C44), RoundedCornerShape(14.dp)).clickable(onClick = onDemo).padding(vertical = 14.dp),
-                contentAlignment = Alignment.Center,
-            ) { Txt("Try the demo first", TextStyle(color = Color.White, fontSize = 15.sp)) }
+            Txt(skin.name, TextStyle(color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black))
+            skin.tips.forEach { t -> Txt("•  $t", TextStyle(color = Color(0xFFCFD2DA), fontSize = 14.sp, lineHeight = 20.sp), maxLines = 4) }
+            if (anchor != null) {
+                Txt("The ringed control opens the theme menu: devices, colors and your home-screen widget.", TextStyle(color = Color(0xFFFF8A6A), fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold), maxLines = 3)
+            }
+            Spacer(Modifier.height(4.dp))
+            PrimaryButton("Got it", onDone)
         }
     }
 }
@@ -200,16 +289,17 @@ private fun SkinPicker(
     current: String,
     variants: Map<String, Int>,
     customs: Map<String, Int>,
+    art: android.graphics.Bitmap?,
     accessGranted: Boolean,
-    demo: Boolean,
     onPick: (String) -> Unit,
     onVariant: (String, Int) -> Unit,
+    onCustom: (String, Int) -> Unit,
     onDismiss: () -> Unit,
     onAddWidget: (() -> Unit)?,
     onGrantAccess: () -> Unit,
-    onToggleDemo: () -> Unit,
-) {    var editing by remember { mutableStateOf<String?>(null) }
-
+) {
+    var editing by remember { mutableStateOf<String?>(null) }
+    val artImg = remember(art) { art?.asImageBitmap() }
     Box(
         Modifier
             .fillMaxSize()
@@ -231,7 +321,6 @@ private fun SkinPicker(
             Txt("Choose your device", TextStyle(color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Black))
             Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!accessGranted) Chip("Connect music", highlight = true, onClick = onGrantAccess)
-                Chip(if (demo) "Demo: on" else "Demo: off", onClick = onToggleDemo)
                 if (onAddWidget != null) Chip("+ Home widget", onClick = onAddWidget)
             }
             LazyVerticalGrid(GridCells.Adaptive(160.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -248,7 +337,6 @@ private fun SkinPicker(
                     ) {
                         Txt(s.name, TextStyle(color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold))
                         Txt("${s.inspiredBy} · ${s.era}", TextStyle(color = Color(0xFF8E93A0), fontSize = 11.sp), maxLines = 2)
-                        // wraps onto a second line instead of squashing the last swatch
                         FlowRow(
                             Modifier.padding(top = 10.dp),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -256,22 +344,27 @@ private fun SkinPicker(
                         ) {
                             s.variants.forEachIndexed { i, variant ->
                                 Box(
-                                    Modifier
-                                        .size(24.dp)
-                                        .clip(CircleShape)
-                                        .background(variant.swatch)
+                                    Modifier.size(24.dp).clip(CircleShape).background(variant.swatch)
                                         .border(2.dp, if (i == v) Color.White else Color.White.copy(alpha = 0.15f), CircleShape)
                                         .clickable { onVariant(s.id, i) },
                                 )
                             }
+                            // dynamic: color follows the album art
+                            Box(
+                                Modifier.size(24.dp).clip(CircleShape)
+                                    .border(2.dp, if (v == VARIANT_DYNAMIC) Color.White else Color.White.copy(alpha = 0.15f), CircleShape)
+                                    .clickable { onVariant(s.id, VARIANT_DYNAMIC) },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (artImg != null) Image(artImg, "Color from album art", Modifier.size(24.dp).clip(CircleShape), contentScale = ContentScale.Crop)
+                                else Box(Modifier.size(24.dp).background(Brush.linearGradient(listOf(Color(0xFFFF5A36), Color(0xFF6C3CE0)))))
+                                Txt("A", TextStyle(color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Black))
+                            }
                             // custom color: rainbow ring; shows the saved color inside once one is picked
                             val custom = customs[s.id]?.let { Color(it) }
                             Box(
-                                Modifier
-                                    .size(24.dp)
-                                    .clip(CircleShape)
-                                    .background(Brush.sweepGradient(Rainbow))
-                                    .border(2.dp, if (v < 0) Color.White else Color.Transparent, CircleShape)
+                                Modifier.size(24.dp).clip(CircleShape).background(Brush.sweepGradient(Rainbow))
+                                    .border(2.dp, if (v == VARIANT_CUSTOM) Color.White else Color.Transparent, CircleShape)
                                     .clickable { editing = s.id },
                                 contentAlignment = Alignment.Center,
                             ) {
@@ -283,13 +376,14 @@ private fun SkinPicker(
                     }
                 }
             }
+            Txt("A = colors from the album art · rainbow = your own color", TextStyle(color = Color(0xFF6E7380), fontSize = 11.sp), Modifier.padding(top = 10.dp))
         }
     }
     editing?.let { id ->
         ColorPickerDialog(
             initial = customs[id]?.let { Color(it) } ?: SkinCatalog.byId(id).variants.first().swatch,
             onDismiss = { editing = null },
-            onApply = { c -> SkinPrefs.select(id); SkinPrefs.setCustomColor(id, c.toArgb()); editing = null },
+            onApply = { c -> editing = null; onCustom(id, c.toArgb()) },
         )
     }
 }
@@ -333,7 +427,6 @@ private fun ColorPickerDialog(initial: Color, onDismiss: () -> Unit, onApply: (C
             GradientBar("Hue", hue / 360f, Brush.horizontalGradient(Rainbow)) { hue = it * 360f }
             GradientBar("Saturation", sat, Brush.horizontalGradient(listOf(Color.hsv(hue, 0f, value), Color.hsv(hue, 1f, value)))) { sat = it }
             GradientBar("Brightness", value, Brush.horizontalGradient(listOf(Color.Black, Color.hsv(hue, sat, 1f)))) { value = it }
-            // a few quick picks
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(0xFFE53935, 0xFFFB8C00, 0xFFFDD835, 0xFF43A047, 0xFF00ACC1, 0xFF3949AB, 0xFF8E24AA, 0xFF212121, 0xFFF5F5F5).forEach { argb ->
                     Box(
@@ -346,14 +439,8 @@ private fun ColorPickerDialog(initial: Color, onDismiss: () -> Unit, onApply: (C
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(
-                    Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).border(1.dp, Color(0xFF3A3C44), RoundedCornerShape(14.dp)).clickable(onClick = onDismiss).padding(vertical = 13.dp),
-                    contentAlignment = Alignment.Center,
-                ) { Txt("Cancel", TextStyle(color = Color.White, fontSize = 15.sp)) }
-                Box(
-                    Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Color(0xFFFF5A36)).clickable { onApply(color) }.padding(vertical = 13.dp),
-                    contentAlignment = Alignment.Center,
-                ) { Txt("Use this color", TextStyle(color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)) }
+                Box(Modifier.weight(1f)) { SecondaryButton("Cancel", onDismiss) }
+                Box(Modifier.weight(1f)) { PrimaryButton("Use this color") { onApply(color) } }
             }
         }
     }
