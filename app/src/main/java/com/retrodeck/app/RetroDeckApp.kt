@@ -65,7 +65,6 @@ class RetroDeckApp : Application() {
         scope.launch {
             combine(PlayerRepository.state, SkinPrefs.skinId, LyricsRepository.state) { s, skin, ly -> Triple(s, skin, ly) }
                 .collectLatest { (s, skin, ly) ->
-                    android.util.Log.d("RDTICK", "collect skin=$skin playing=${s.isPlaying} lines=${ly.lines.size} keyOk=${ly.key == LyricsRepository.keyOf(s.title, s.artist)}")
                     if (skin != "dailyspin" || !s.isPlaying || ly.lines.isEmpty() || ly.key != LyricsRepository.keyOf(s.title, s.artist)) return@collectLatest
                     if (GlanceAppWidgetManager(this@RetroDeckApp).getGlanceIds(RetroWidget::class.java).isEmpty()) return@collectLatest
                     while (true) {
@@ -77,7 +76,6 @@ class RetroDeckApp : Application() {
                             val per = s.durationMs.toFloat() / ly.plain.size
                             (((pos / per).toInt() + 1) * per).toLong().takeIf { it < s.durationMs } ?: break
                         }
-                        android.util.Log.d("RDTICK", "pos=$pos next=$nextAt synced=${ly.synced.size}")
                         delay((nextAt - pos).coerceAtLeast(120))
                         WidgetClock.tick.value = SystemClock.elapsedRealtime() // makes the live widget re-render
                         runCatching { RetroWidget().updateAll(this@RetroDeckApp) } // wakes it if its session had closed

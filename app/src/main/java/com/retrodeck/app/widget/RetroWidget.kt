@@ -86,7 +86,6 @@ class RetroWidget : GlanceAppWidget() {
         val geo = skin.widgetLayout(w, h)
         val battery by BatteryMonitor.state.collectAsState()
         val base = WidgetFrame(np, variant, np.art, geo, battery = battery, custom = custom, rawArt = "raw_${skin.id}" in flags)
-        android.util.Log.d("RDTICK", "widget render tick=$tick pos=${np.livePosition()}")
         val bmp = runCatching { render(skin, base, w, h) }.getOrElse { ImageBitmap(1, 1).asAndroidBitmap() }
         val anims = if (np.isPlaying) listOfNotNull(skin.widgetAnim) + skin.widgetExtraAnims else emptyList()
         val loops = runCatching { renderFrames(context, skin, base, anims, w, h) }.getOrDefault(emptyList())
