@@ -55,6 +55,7 @@ private val Blossom = Color(0xFFF4C7D1)
 
 /** Most colorways have dark rubber controls; Blossom's are molded in the same pastel pink as the shell. */
 private fun buttonsFor(body: Color) = if (body == Blossom) Color(0xFFF0BCC8) else ButtonDark
+private fun pillsFor(body: Color) = if (body == Blossom) Color(0xFFEBB3C1) else Color(0xFF3B3A40)
 private val ButtonDark = Color(0xFF26252B)
 private val Bezel = Color(0xFF2B2B33)
 private val LogoColors = listOf(Color(0xFFE5433D), Color(0xFFF39A2B), Color(0xFFF5D43A), Color(0xFF45B04B), Color(0xFF3C7FE0))
@@ -184,9 +185,9 @@ private fun PocketColorDevice(env: SkinEnv) {
         }
         DomeButton({ env.actions.playPause() }, Modifier.at(L.a), buttonsFor(body), gloss = 0.35f)
         DomeButton({ env.actions.toggleShuffle() }, Modifier.at(L.b), buttonsFor(body), gloss = 0.35f)
-        PillButton({ env.actions.nextVariant() }, Modifier.at(L.select), Color(0xFF3B3A40))
-        PillButton({ env.actions.cycleRepeat() }, Modifier.at(L.start), Color(0xFF3B3A40))
-        PillButton({ env.actions.openMenu() }, Modifier.at(L.menu), Color(0xFF3B3A40))
+        PillButton({ env.actions.nextVariant() }, Modifier.at(L.select), pillsFor(body))
+        PillButton({ env.actions.cycleRepeat() }, Modifier.at(L.start), pillsFor(body))
+        PillButton({ env.actions.openMenu() }, Modifier.at(L.menu), pillsFor(body))
         MenuAnchor(env, L.menu)
     }
 }
@@ -294,7 +295,14 @@ fun DrawScope.drawPocketColorLcd(np: NowPlaying, pos: Long, art: ImageBitmap?, t
             if (off > 0f) drawPixelText(title, Offset(box2.left - off + tw + box2.width * 0.35f, box2.top), vp, LcdInk)
         }
         val artist = PixelFont.clean(if (np.hasTrack) np.artist else "Open Spotify")
-        drawPixelText(artist.take(23), Offset(9 * vp, 94 * vp), vp, Color(0xFF2A58C8))
+        // long artist names scroll like the title instead of being cut off
+        val aw = PixelFont.width(artist, vp)
+        val abox = r(9f, 94f, 142f, 8f)
+        val aoff = marquee(timeMs, aw, abox.width, 22 * vp)
+        clipRect(abox.left, abox.top, abox.right, abox.bottom) {
+            drawPixelText(artist, Offset(abox.left - aoff, abox.top), vp, Color(0xFF2A58C8))
+            if (aoff > 0f) drawPixelText(artist, Offset(abox.left - aoff + aw + abox.width * 0.35f, abox.top), vp, Color(0xFF2A58C8))
+        }
         // progress "HP" bar
         drawPixelText("TIME", Offset(9 * vp, 108 * vp), vp, LcdInk)
         val bar = r(36f, 108f, 115f, 7f)
