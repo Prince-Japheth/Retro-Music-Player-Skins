@@ -1,22 +1,19 @@
 package com.retrodeck.app.ui.skins
 
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import com.retrodeck.app.media.NowPlaying
 
-/** How the phone is physically held / folded right now. */
-sealed interface Posture {
-    data object Portrait : Posture
-    data object Wide : Posture
-    /** Flip/fold phone half-open like a laptop: hinge is horizontal at [hingeTopPx]..[hingeBottomPx]. */
-    data class Tabletop(val hingeTopPx: Float, val hingeBottomPx: Float) : Posture
-    /** Book-style foldable half-open: hinge is vertical. */
-    data class Book(val hingeLeftPx: Float, val hingeRightPx: Float) : Posture
+/** How the phone is held / folded. The whole phone face *is* the device in every form. */
+sealed interface Form {
+    data object Portrait : Form
+    data object Landscape : Form
+    /** Flip / fold phone half-open like a laptop. The hinge spans [hingeTop]..[hingeBottom] px. */
+    data class Tabletop(val hingeTop: Float, val hingeBottom: Float) : Form
 }
 
 @Stable
@@ -29,63 +26,85 @@ interface PlayerActions {
     fun seekTo(positionMs: Long)
     fun volumeUp()
     fun volumeDown()
-    fun volumeFraction(): Float
     fun openMenu()
+    fun toggleShuffle()
+    fun cycleRepeat()
+    /** Cycle the device's colorway (e.g. SELECT on the handhelds). */
+    fun nextVariant()
 }
 
 @Stable
 class SkinEnv(
     val np: NowPlaying,
     val actions: PlayerActions,
-    val posture: Posture,
+    val form: Form,
+    val variant: Int,
+    /** User-picked body color (overrides the colorway) or null. */
+    val custom: Color? = null,
 )
 
-/** Colors the Glance home-screen widget uses to match the in-app skin. */
 @Immutable
-data class WidgetStyle(
-    val body: Color,
-    val screen: Color,
-    val screenInk: Color,
-    val buttonFace: Color,
-    val buttonInk: Color,
-    val accent: Color,
-    val font: WidgetFont = WidgetFont.Mono,
+data class Variant(val name: String, val swatch: Color)
+
+/** The device's main color: the user's custom pick if set, else the selected colorway. */
+fun List<Variant>.pick(variant: Int, custom: Color?): Color = custom ?: this[variant.mod(size)].swatch
+
+/** Perceived brightness 0..1, to pick contrasting print colors for custom bodies. */
+fun Color.brightness() = 0.299f * red + 0.587f * green + 0.114f * blue
+
+/** Where a widget's display and its three tap targets (previous, play/pause, next) sit, in px. */
+class WidgetGeometry(val screen: Rect, val buttons: List<Rect>)
+
+/** Everything a widget painter needs: it draws a miniature of the device into a bitmap. */
+class WidgetFrame(
+    val np: NowPlaying,
+    val variant: Int,
+    val art: android.graphics.Bitmap?,
+    val geo: WidgetGeometry,
+    /** Music time in seconds (drives reels, discs, dancers) — advanced per animation frame. */
+    val t: Float = 0f,
+    /** Wall-clock ms for blinking / scrolling bits. */
+    val timeMs: Long = 0L,
+    val battery: com.retrodeck.app.media.Battery = com.retrodeck.app.media.Battery(100, false),
+    val custom: Color? = null,
 )
 
-enum class WidgetFont { Mono, Serif, Sans }
+/**
+ * Home-screen widgets can't run code per frame, so animated parts are pre-rendered as a short loop
+ * of frames that the launcher flips through while music plays.
+ */
+class WidgetAnim(
+    /** The part of the widget that moves (only this area is re-rendered per frame). */
+    val region: (WidgetGeometry, Float, Float) -> Rect,
+    val frames: Int = 8,
+    /** Music seconds advanced per frame. */
+    val dt: Float = 0.12f,
+)
 
 class Skin(
     val id: String,
     /** Store-safe display name. */
     val name: String,
-    /** What it's a love letter to (shown small in the picker). */
     val inspiredBy: String,
     val era: String,
-    val backdrop: Brush,
-    /** width / height of the device in portrait. */
-    val portraitAspect: Float,
-    /** width / height of the device on wide screens (landscape, unfolded foldables). */
-    val wideAspect: Float,
-    /** Share of the device given to the screen part (vs controls) in the default layouts. */
-    val screenWeight: Float,
-    val swatch: List<Color>,
-    val widget: WidgetStyle,
-    /** Draws the device casing around [content]. */
-    val shell: @Composable (Modifier, @Composable BoxScope.() -> Unit) -> Unit,
-    val screen: @Composable (SkinEnv, Modifier) -> Unit,
-    val controls: @Composable (SkinEnv, Modifier) -> Unit,
-    /** Optional fully custom body for unsplit postures; falls back to shell(screen + controls). */
-    val body: (@Composable (SkinEnv, wide: Boolean, Modifier) -> Unit)? = null,
+    val variants: List<Variant>,
+    /** Full-screen device. Must fill the whole window — the phone face is the device. */
+    val device: @Composable (SkinEnv) -> Unit,
+    /** Lays out the home-screen widget for a bitmap of the given size (px). */
+    val widgetLayout: (w: Float, h: Float) -> WidgetGeometry,
+    /** Paints the home-screen widget as a miniature of this device. */
+    val widget: DrawScope.(WidgetFrame) -> Unit,
+    val widgetAnim: WidgetAnim? = null,
 )
 
 object SkinCatalog {
     val all: List<Skin> by lazy {
         listOf(
-            ClickPodSkin,
-            PocketPetSkin,
-            WalkTapeSkin,
-            ConsoleSkin,
+            PocketColorSkin,
             PocketBoySkin,
+            ClickPodSkin,
+            WalkTapeSkin,
+            PocketPetSkin,
             SpinDiscSkin,
             StreetBoxSkin,
             AnalogWoodSkin,

@@ -1,0 +1,312 @@
+package com.retrodeck.app.ui.skins
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.translate
+import com.retrodeck.app.media.ArtCache
+import com.retrodeck.app.media.NowPlaying
+import com.retrodeck.app.ui.render.Align
+import com.retrodeck.app.ui.render.DPadControl
+import com.retrodeck.app.ui.render.DomeButton
+import com.retrodeck.app.ui.render.Faces
+import com.retrodeck.app.ui.render.PillButton
+import com.retrodeck.app.ui.render.PixelFont
+import com.retrodeck.app.ui.render.bevel
+import com.retrodeck.app.ui.render.darken
+import com.retrodeck.app.ui.render.domeButton
+import com.retrodeck.app.ui.render.dpad
+import com.retrodeck.app.ui.render.dropShadow
+import com.retrodeck.app.ui.render.glassGlare
+import com.retrodeck.app.ui.render.glow
+import com.retrodeck.app.ui.render.lcdGrid
+import com.retrodeck.app.ui.render.lighten
+import com.retrodeck.app.ui.render.plastic
+import com.retrodeck.app.ui.render.recess
+import com.retrodeck.app.ui.render.rrect
+import com.retrodeck.app.ui.render.rubberPill
+import com.retrodeck.app.ui.render.speakerHoles
+import com.retrodeck.app.ui.render.text
+import kotlin.math.max
+import kotlin.math.min
+
+private val PcVariants = listOf(
+    Variant("Grape", Color(0xFF5B2DB6)),
+    Variant("Teal", Color(0xFF169FA5)),
+    Variant("Berry", Color(0xFFD03A6C)),
+    Variant("Kiwi", Color(0xFF86B52B)),
+    Variant("Dandelion", Color(0xFFF0B81C)),
+    Variant("Smoke", Color(0xFF4F4C55)),
+)
+private val ButtonDark = Color(0xFF26252B)
+private val Bezel = Color(0xFF2B2B33)
+private val LogoColors = listOf(Color(0xFFE5433D), Color(0xFFF39A2B), Color(0xFFF5D43A), Color(0xFF45B04B), Color(0xFF3C7FE0))
+
+private class PcLayout(
+    val bezel: Rect, val bezelShape: Path, val lcd: Rect, val led: Offset, val logo: Offset, val logoSize: Float,
+    val dpad: Rect, val a: Rect, val b: Rect, val select: Rect, val start: Rect, val menu: Rect, val speaker: Rect,
+    val labelSize: Float, val brand: Offset,
+)
+
+private fun pcLayout(s: DeviceScope, form: Form): PcLayout {
+    val w = s.w
+    val h = s.h
+    if (form is Form.Landscape) {
+        val lcdH = h * 0.66f
+        val lcdW = lcdH / 0.9f
+        val cx = w / 2
+        val lcd = Rect(cx - lcdW / 2, h * 0.055f, cx + lcdW / 2, h * 0.055f + lcdH)
+        val bezel = Rect(lcd.left - lcdW * 0.1f, -h * 0.05f, lcd.right + lcdW * 0.1f, lcd.bottom + h * 0.105f)
+        val leftW = bezel.left - s.safeLeft
+        val leftC = s.safeLeft + leftW / 2
+        val rightW = w - s.safeRight - bezel.right
+        val ds = min(leftW * 0.68f, h * 0.42f)
+        val dc = Offset(leftC, h * 0.64f)
+        val r = min(rightW * 0.16f, h * 0.105f) * 1.16f
+        val ac = Offset(bezel.right + rightW * 0.70f, h * 0.56f)
+        val bc = Offset(bezel.right + rightW * 0.36f, h * 0.71f)
+        val pillW = lcdW * 0.2f
+        val py = bezel.bottom + (h - bezel.bottom) * 0.36f
+        return PcLayout(
+            bezel, rrect(bezel, 0f, 0f, h * 0.11f, h * 0.11f), lcd,
+            Offset((bezel.left + lcd.left) / 2, lcd.top + lcdH * 0.3f), Offset(cx, lcd.bottom + h * 0.08f), h * 0.05f,
+            Rect(dc, ds / 2), Rect(ac, r), Rect(bc, r),
+            Rect(cx - lcdW * 0.19f - pillW / 2, py - pillW * 0.2f, cx - lcdW * 0.19f + pillW / 2, py + pillW * 0.2f),
+            Rect(cx + lcdW * 0.19f - pillW / 2, py - pillW * 0.2f, cx + lcdW * 0.19f + pillW / 2, py + pillW * 0.2f),
+            Rect(leftC - leftW * 0.2f, h * 0.10f, leftC + leftW * 0.2f, h * 0.10f + leftW * 0.14f),
+            Rect(bezel.right + rightW * 0.38f, h * 0.08f, bezel.right + rightW * 0.86f, h * 0.30f),
+            h * 0.032f, Offset(leftC, h * 0.94f),
+        )
+    }
+    val tabletop = form as? Form.Tabletop
+    val top = max(s.safeTop + w * 0.03f, h * 0.035f)
+    val bl = w * 0.055f
+    val br = w * 0.945f
+    val bw = br - bl
+    var lcdW = bw * 0.80f
+    var lcdH = lcdW * 0.9f
+    val padTop = bw * 0.085f
+    val padBottom = bw * 0.155f
+    if (tabletop != null) {
+        val avail = tabletop.hingeTop - top - w * 0.04f - padTop - padBottom
+        if (lcdH > avail) { lcdH = avail; lcdW = lcdH / 0.9f }
+    }
+    val cx = w / 2
+    val lcd = Rect(cx - lcdW / 2, top + padTop, cx + lcdW / 2, top + padTop + lcdH)
+    val bezel = Rect(bl, top, br, lcd.bottom + padBottom)
+    val ctlTop = (tabletop?.hingeBottom ?: bezel.bottom) + w * 0.03f
+    val ch = h - ctlTop - max(s.safeBottom, w * 0.03f)
+    val ds = min(w * 0.38f, ch * 0.46f)
+    val dc = Offset(w * 0.26f, ctlTop + ch * 0.40f)
+    val r = min(w * 0.088f, ch * 0.11f) * 1.16f
+    val pillW = w * 0.17f
+    val py = ctlTop + ch * 0.80f
+    return PcLayout(
+        bezel, rrect(bezel, w * 0.035f, w * 0.035f, w * 0.17f, w * 0.035f), lcd,
+        Offset((bezel.left + lcd.left) / 2, lcd.top + lcdH * 0.3f), Offset(cx, lcd.bottom + padBottom * 0.62f), w * 0.052f,
+        Rect(dc, ds / 2), Rect(Offset(w * 0.82f, ctlTop + ch * 0.33f), r), Rect(Offset(w * 0.635f, ctlTop + ch * 0.45f), r),
+        Rect(w * 0.40f - pillW / 2, py - pillW * 0.2f, w * 0.40f + pillW / 2, py + pillW * 0.2f),
+        Rect(w * 0.60f - pillW / 2, py - pillW * 0.2f, w * 0.60f + pillW / 2, py + pillW * 0.2f),
+        Rect(w * 0.06f, ctlTop + ch * 0.03f, w * 0.2f, ctlTop + ch * 0.03f + w * 0.05f),
+        Rect(w * 0.70f, ctlTop + ch * 0.66f, w * 0.94f, ctlTop + ch * 0.95f),
+        w * 0.03f, Offset(w * 0.18f, ctlTop + ch * 0.97f),
+    )
+}
+
+val PocketColorSkin = Skin(
+    id = "console",
+    name = "Pocket Color",
+    inspiredBy = "Color handheld game system",
+    era = "late 90s",
+    variants = PcVariants,
+    device = { env -> PocketColorDevice(env) },
+    widgetLayout = { w, h -> pcWidgetGeo(w, h) },
+    widget = { f -> drawPcWidget(f) },
+    widgetAnim = WidgetAnim({ g, _, _ -> g.screen }, frames = 8, dt = 0.12f),
+)
+
+@Composable
+private fun PocketColorDevice(env: SkinEnv) {
+    val np = env.np
+    val body = PcVariants.pick(env.variant, env.custom)
+    val pos = rememberLivePosition(np)
+    val time = rememberFrameTime()
+    val art = rememberPixelated(np.art, 56, 5)
+    val placeholder = remember(np.album, np.title) { pixelPlaceholder(np.album.ifBlank { np.title }, 28) }
+    val battery = rememberBattery()
+    DeviceBox {
+        val L = remember(w, h, env.form, safeTop, safeBottom) { pcLayout(this, env.form) }
+        val landscape = env.form is Form.Landscape
+        // ---- static shell
+        Canvas(Modifier.at(Rect(0f, 0f, w, h))) {
+            plastic(rrect(Rect(Offset.Zero, size), 0f), body, light = 0.14f, grain = 0.45f, gloss = 0.12f)
+            // a soft parting-line seam around the face
+            drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.18f), Color.Transparent), 0f, size.height * 0.02f))
+            drawShellPrint(L, body, landscape)
+            drawBezel(L, np.isPlaying, battery.value.percent <= 15)
+            speakerHoles(L.speaker, L.speaker.width / 6.2f, L.speaker.width / 26f, body, diagonal = true)
+        }
+        // ---- live LCD
+        Canvas(Modifier.at(L.lcd)) {
+            clipRect { drawPocketColorLcd(np, pos, art ?: placeholder, time.value) }
+            lcdGrid(Rect(Offset.Zero, size), size.width / 160f, Color.Black.copy(alpha = 0.06f))
+            glassGlare(rrect(Rect(Offset.Zero, size), 2f), 0.8f)
+        }
+        // ---- controls
+        DPadControl(Modifier.at(L.dpad), ButtonDark) { arm ->
+            when (arm) { 0 -> env.actions.volumeUp(); 1 -> env.actions.next(); 2 -> env.actions.volumeDown(); else -> env.actions.previous() }
+        }
+        DomeButton({ env.actions.playPause() }, Modifier.at(L.a), ButtonDark, gloss = 0.35f)
+        DomeButton({ env.actions.toggleShuffle() }, Modifier.at(L.b), ButtonDark, gloss = 0.35f)
+        PillButton({ env.actions.nextVariant() }, Modifier.at(L.select), Color(0xFF3B3A40))
+        PillButton({ env.actions.cycleRepeat() }, Modifier.at(L.start), Color(0xFF3B3A40))
+        PillButton({ env.actions.openMenu() }, Modifier.at(L.menu), Color(0xFF3B3A40))
+    }
+}
+
+private fun DrawScope.drawShellPrint(L: PcLayout, body: Color, landscape: Boolean) {
+    val ink = body.darken(0.5f).copy(alpha = 0.9f)
+    val ls = L.labelSize
+    text("COLOR", L.select.center.x, L.select.bottom + ls * 1.25f, ls, ink, Faces.sansBold, Align.Center, spacing = 0.1f, emboss = 1f)
+    text("REPEAT", L.start.center.x, L.start.bottom + ls * 1.25f, ls, ink, Faces.sansBold, Align.Center, spacing = 0.1f, emboss = 1f)
+    text("SKINS", L.menu.center.x, L.menu.bottom + ls * 1.25f, ls, ink, Faces.sansBold, Align.Center, spacing = 0.1f, emboss = 1f)
+    text("A", L.a.center.x + L.a.width * 0.42f, L.a.bottom + ls * 0.2f, ls * 1.5f, ink, Faces.sansBlack, Align.Center, emboss = 1f)
+    text("PLAY/PAUSE", L.a.center.x, L.a.top - ls * 0.35f, ls * 0.9f, ink, Faces.sansBold, Align.Center, spacing = 0.06f, emboss = 1f)
+    text("B", L.b.center.x + L.b.width * 0.42f, L.b.bottom + ls * 0.2f, ls * 1.5f, ink, Faces.sansBlack, Align.Center, emboss = 1f)
+    text("SHUFFLE", L.b.center.x, L.b.bottom + ls * 1.5f, ls * 0.9f, ink, Faces.sansBold, Align.Center, spacing = 0.06f, emboss = 1f)
+    // what the D-pad arms do now
+    val d = L.dpad
+    val dl = ls * 0.85f
+    text("VOL+", d.center.x, d.top - d.width * 0.075f, dl, ink, Faces.sansBold, Align.Center, emboss = 1f)
+    text("VOL–", d.center.x, d.bottom + d.width * 0.075f + dl, dl, ink, Faces.sansBold, Align.Center, emboss = 1f)
+    text("PREV", d.left + d.width / 6, d.bottom - d.height * 0.2f, dl, ink, Faces.sansBold, Align.Center, emboss = 1f)
+    text("NEXT", d.right - d.width / 6, d.bottom - d.height * 0.2f, dl, ink, Faces.sansBold, Align.Center, emboss = 1f)
+    if (!landscape) text("RETRODECK", L.brand.x, L.brand.y, ls * 1.1f, ink.copy(alpha = 0.55f), Faces.sansBlackItalic, Align.Center, spacing = 0.15f, emboss = 1.2f)
+    // fine raised ridge around the D-pad well, like the molded shell has
+    drawCircle(Color.White.copy(alpha = 0.06f), L.dpad.width * 0.62f, L.dpad.center, style = androidx.compose.ui.graphics.drawscope.Stroke(2f))
+}
+
+private fun DrawScope.drawBezel(L: PcLayout, playing: Boolean, lowBattery: Boolean) {
+    dropShadow(L.bezelShape, Color.Black.copy(alpha = 0.45f), blur = L.logoSize * 0.5f, dy = L.logoSize * 0.18f)
+    drawPath(L.bezelShape, Brush.verticalGradient(listOf(Bezel.lighten(0.1f), Bezel, Bezel.darken(0.25f)), L.bezel.top, L.bezel.bottom))
+    drawPath(L.bezelShape, com.retrodeck.app.ui.render.Textures.grainBrush, alpha = 0.25f, blendMode = androidx.compose.ui.graphics.BlendMode.Overlay)
+    bevel(L.bezelShape, 2.5f, light = 0.25f, dark = 0.4f)
+    // LCD window
+    recess(rrect(L.lcd.inflate(L.logoSize * 0.08f), 4f), Color.Black, L.logoSize * 0.2f)
+    // power LED
+    val ledR = L.logoSize * 0.16f
+    drawCircle(Color.Black.copy(alpha = 0.5f), ledR * 1.3f, L.led)
+    // like the real thing, the power LED goes dim when the battery (your phone's) runs low
+    val ledOn = if (lowBattery) Color(0xFF9A2A22) else Color(0xFFFF3B30)
+    drawCircle(if (playing) ledOn else Color(0xFF4A1512), ledR, L.led)
+    if (playing && !lowBattery) glow(L.led, ledR * 4f, Color(0xFFFF3B30))
+    drawCircle(Color.White.copy(alpha = 0.55f), ledR * 0.35f, L.led + Offset(-ledR * 0.3f, -ledR * 0.35f))
+    text("POWER", L.led.x, L.led.y + ledR * 3.4f, L.logoSize * 0.36f, Color(0xFF9C9CA8), Faces.sansBold, Align.Center, spacing = 0.08f)
+    // logo: "POCKET COLOR"
+    val ls = L.logoSize
+    val pocketW = com.retrodeck.app.ui.render.measureText("POCKET ", ls, Faces.sansBlackItalic)
+    val colorW = com.retrodeck.app.ui.render.measureText("COLOR", ls, Faces.sansBlackItalic)
+    var x = L.logo.x - (pocketW + colorW) / 2
+    text("POCKET ", x, L.logo.y, ls, Color(0xFFE9E9F0), Faces.sansBlackItalic)
+    x += pocketW
+    "COLOR".forEachIndexed { i, c ->
+        text(c.toString(), x, L.logo.y, ls, LogoColors[i], Faces.sansBlackItalic)
+        x += com.retrodeck.app.ui.render.measureText(c.toString(), ls, Faces.sansBlackItalic)
+    }
+    glassGlare(L.bezelShape, 0.7f)
+}
+
+// ------------------------------------------------------------------ the LCD (160 x 144 virtual pixels)
+
+private val Sky = listOf(Color(0xFF8FD3FF), Color(0xFF7CC4F7), Color(0xFF68B3EE), Color(0xFF58A2E2), Color(0xFF4B92D6))
+private val Cream = Color(0xFFF8F4E3)
+private val LcdInk = Color(0xFF202030)
+
+fun DrawScope.drawPocketColorLcd(np: NowPlaying, pos: Long, art: ImageBitmap?, timeMs: Long) {
+    val vp = size.width / 160f
+    fun r(x: Float, y: Float, w: Float, h: Float) = Rect(x * vp, y * vp, (x + w) * vp, (y + h) * vp)
+    // sky bands
+    Sky.forEachIndexed { i, c -> drawRect(c, Offset(0f, i * 16 * vp), Size(size.width, 16 * vp)) }
+    // pixel clouds drifting while music plays
+    val drift = if (np.isPlaying) (timeMs / 120f) % 200f else 20f
+    fun cloud(x: Float, y: Float) {
+        val cx = ((x + drift) % 200f) - 30f
+        listOf(r(cx, y + 3, 22f, 5f), r(cx + 4, y, 12f, 4f), r(cx + 9, y - 2, 8f, 3f)).forEach { drawRect(Color.White, it.topLeft, it.size) }
+    }
+    cloud(0f, 14f); cloud(110f, 30f); cloud(60f, 58f)
+    // shuffle / repeat badges
+    with(PixelFont) {
+        if (np.shuffle) {
+            drawRect(Color.White, r(3f, 3f, 27f, 11f).topLeft, r(3f, 3f, 27f, 11f).size)
+            drawPixelText("SHUF", Offset(5 * vp, 5 * vp), vp, Color(0xFF2A58C8))
+        }
+        if (np.repeat != com.retrodeck.app.media.Repeat.Off) {
+            val t = if (np.repeat == com.retrodeck.app.media.Repeat.One) "RPT1" else "RPT"
+            val w = PixelFont.cells(t) + 4f
+            drawRect(Color.White, r(157f - w, 3f, w, 11f).topLeft, r(157f - w, 3f, w, 11f).size)
+            drawPixelText(t, Offset((159f - w) * vp, 5 * vp), vp, Color(0xFFD02040))
+        }
+    }
+    // album art in a framed window
+    val ar = r(50f, 8f, 60f, 60f)
+    drawRect(LcdInk, ar.topLeft, ar.size)
+    drawRect(Color.White, r(51f, 9f, 58f, 58f).topLeft, r(51f, 9f, 58f, 58f).size)
+    drawArt(art, r(53f, 11f, 54f, 54f), np.album.ifBlank { np.title }, pixelated = true)
+    // dialog box
+    val box = r(3f, 75f, 154f, 66f)
+    drawRect(LcdInk, box.topLeft, box.size)
+    drawRect(Cream, r(4f, 76f, 152f, 64f).topLeft, r(4f, 76f, 152f, 64f).size)
+    drawRect(Color(0xFF9090B0), r(6f, 78f, 148f, 1f).topLeft, r(6f, 78f, 148f, 1f).size)
+    with(PixelFont) {
+        val title = PixelFont.clean(if (np.hasTrack) np.title.uppercase() else "NO MUSIC")
+        val tw = PixelFont.width(title, vp)
+        val box2 = r(9f, 82f, 142f, 9f)
+        val off = marquee(timeMs, tw, box2.width, 22 * vp)
+        clipRect(box2.left, box2.top, box2.right, box2.bottom) {
+            drawPixelText(title, Offset(box2.left - off, box2.top), vp, LcdInk)
+            if (off > 0f) drawPixelText(title, Offset(box2.left - off + tw + box2.width * 0.35f, box2.top), vp, LcdInk)
+        }
+        val artist = PixelFont.clean(if (np.hasTrack) np.artist else "Open Spotify")
+        drawPixelText(artist.take(23), Offset(9 * vp, 94 * vp), vp, Color(0xFF2A58C8))
+        // progress "HP" bar
+        drawPixelText("TIME", Offset(9 * vp, 108 * vp), vp, LcdInk)
+        val bar = r(36f, 108f, 115f, 7f)
+        drawRect(LcdInk, bar.topLeft, bar.size)
+        drawRect(Color(0xFF505060), r(37f, 109f, 113f, 5f).topLeft, r(37f, 109f, 113f, 5f).size)
+        val p = if (np.durationMs > 0) (pos.toFloat() / np.durationMs).coerceIn(0f, 1f) else 0f
+        val fillColor = when { p < 0.5f -> Color(0xFF38D048); p < 0.8f -> Color(0xFFF8C820); else -> Color(0xFFF84838) }
+        drawRect(fillColor, r(37f, 109f, 113f * p, 5f).topLeft, r(37f, 109f, 113f * p, 5f).size)
+        drawRect(Color.White.copy(alpha = 0.5f), r(37f, 109f, 113f * p, 1f).topLeft, r(37f, 109f, 113f * p, 1f).size)
+        drawPixelText(formatTime(pos), Offset(9 * vp, 124 * vp), vp, LcdInk)
+        val dur = formatTime(np.durationMs)
+        drawPixelText(dur, Offset((151 - PixelFont.cells(dur)) * vp, 124 * vp), vp, LcdInk)
+        val blink = (timeMs / 520) % 2 == 0L
+        val status = if (np.isPlaying) ">PLAY" else if (blink) "PAUSE" else ""
+        drawPixelText(status, Offset((80 - PixelFont.cells(status) / 2f) * vp, 124 * vp), vp, Color(0xFFD02040))
+    }
+    // gentle backlight falloff
+    drawRect(Brush.radialGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.18f)), center, size.maxDimension * 0.75f))
+}
+
+// ------------------------------------------------------------------ widget
+
+private fun pcWidgetGeo(w: Float, h: Float) = handheldWidgetGeo(w, h)
+
+private fun DrawScope.drawPcWidget(f: WidgetFrame) {
+    val body = PcVariants.pick(f.variant, f.custom)
+    val art = f.np.art?.let { ArtCache.pixelate(it, 56, 5).asImageBitmap() } ?: pixelPlaceholder(f.np.album.ifBlank { f.np.title }, 28)
+    drawHandheldWidget(f, body, Bezel, ButtonDark, ButtonDark, body.darken(0.5f)) {
+        drawPocketColorLcd(f.np, f.np.livePosition(), art, f.timeMs)
+    }
+}

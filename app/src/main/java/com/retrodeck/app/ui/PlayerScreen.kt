@@ -1,12 +1,25 @@
 package com.retrodeck.app.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,16 +30,13 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -44,17 +54,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.retrodeck.app.SkinPrefs
 import com.retrodeck.app.media.NowPlaying
 import com.retrodeck.app.media.PlayerRepository
+import com.retrodeck.app.ui.skins.Form
 import com.retrodeck.app.ui.skins.PlayerActions
-import com.retrodeck.app.ui.skins.Posture
-import com.retrodeck.app.ui.skins.Skin
 import com.retrodeck.app.ui.skins.SkinCatalog
 import com.retrodeck.app.ui.skins.SkinEnv
 import com.retrodeck.app.ui.skins.Txt
@@ -63,13 +72,14 @@ import com.retrodeck.app.ui.skins.Txt
 fun PlayerScreen(
     np: NowPlaying,
     skinId: String,
-    fold: Posture?,
+    variants: Map<String, Int>,
+    customs: Map<String, Int>,
+    tabletop: Form.Tabletop?,
     accessGranted: Boolean,
     demo: Boolean,
-    onSelectSkin: (String) -> Unit,
     onGrantAccess: () -> Unit,
     onToggleDemo: () -> Unit,
-    onAddWidget: (() -> Unit)? = null,
+    onAddWidget: (() -> Unit)?,
 ) {
     val context = LocalContext.current
     var pickerOpen by rememberSaveable { mutableStateOf(false) }
@@ -84,96 +94,44 @@ fun PlayerScreen(
             override fun seekTo(positionMs: Long) = PlayerRepository.seekTo(positionMs)
             override fun volumeUp() = PlayerRepository.volumeUp(context)
             override fun volumeDown() = PlayerRepository.volumeDown(context)
-            override fun volumeFraction() = PlayerRepository.volumeFraction(context)
             override fun openMenu() { pickerOpen = true }
+            override fun toggleShuffle() = PlayerRepository.toggleShuffle()
+            override fun cycleRepeat() = PlayerRepository.cycleRepeat()
+            override fun nextVariant() {
+                val s = SkinCatalog.byId(SkinPrefs.skinId.value)
+                if (s.variants.size > 1) SkinPrefs.selectVariant(s.id, (SkinPrefs.variantOf(s.id) + 1) % s.variants.size)
+            }
         }
     }
 
-    Crossfade(skin, label = "skin") { s ->
-        BoxWithConstraints(Modifier.fillMaxSize().background(s.backdrop)) {
-            val posture = fold ?: if (maxWidth > maxHeight * 1.05f) Posture.Wide else Posture.Portrait
-            SkinHost(s, SkinEnv(np, actions, posture))
-        }
-    }
-
-    // Top chrome: skin name + access state. Kept small so the device is the star.
-    Box(Modifier.fillMaxSize().statusBarsPadding()) {
-        Row(
-            Modifier.align(Alignment.TopCenter).padding(top = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Chip("◐  ${skin.name}") { pickerOpen = true }
-            if (!accessGranted && !demo) Chip("Connect music", highlight = true, onClick = onGrantAccess)
-            if (demo) Chip("Demo ✕", onClick = onToggleDemo)
+    // The phone face is the device: no backdrop, no margins, no app chrome.
+    Crossfade(skin, animationSpec = tween(350), label = "skin") { s ->
+        BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
+            val form = tabletop ?: if (maxWidth > maxHeight) Form.Landscape else Form.Portrait
+            val v = variants[s.id] ?: 0
+            s.device(SkinEnv(np, actions, form, v, if (v < 0) customs[s.id]?.let { Color(it) } else null))
         }
     }
 
     if (!accessGranted && !np.hasTrack && !demo && !pickerOpen) {
         Onboarding(onGrantAccess, onToggleDemo)
-    } else if (accessGranted && !np.hasTrack && !demo && !pickerOpen) {
-        Box(Modifier.fillMaxSize().navigationBarsPadding(), contentAlignment = Alignment.BottomCenter) {
-            Chip("Nothing playing — open Spotify, or try the demo", Modifier.padding(bottom = 10.dp), onClick = onToggleDemo)
-        }
     }
 
     AnimatedVisibility(pickerOpen, enter = fadeIn() + slideInVertically { it / 3 }, exit = fadeOut() + slideOutVertically { it / 3 }) {
         BackHandler { pickerOpen = false }
-        SkinPicker(skinId, onPick = { onSelectSkin(it); pickerOpen = false }, onDismiss = { pickerOpen = false }, onAddWidget = onAddWidget)
-    }
-}
-
-/** Lays the skin out for the current posture, splitting it along the hinge on half-folded phones. */
-@Composable
-private fun SkinHost(skin: Skin, env: SkinEnv) {
-    val density = LocalDensity.current
-    when (val p = env.posture) {
-        is Posture.Tabletop -> Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 14.dp)) {
-            val topDp = with(density) { p.hingeTopPx.toDp() }
-            val hingeDp = with(density) { (p.hingeBottomPx - p.hingeTopPx).toDp() }
-            // Top half: the screen. Bottom half (flat on the desk): the controls.
-            skin.shell(Modifier.fillMaxWidth().height(topDp - 40.dp).padding(top = 30.dp, bottom = 10.dp)) {
-                skin.screen(env, Modifier.fillMaxSize())
-            }
-            Spacer(Modifier.height(hingeDp + 20.dp))
-            skin.shell(Modifier.fillMaxWidth().weight(1f).padding(bottom = 10.dp)) {
-                skin.controls(env, Modifier.fillMaxSize())
-            }
-        }
-        is Posture.Book -> Row(Modifier.fillMaxSize().safeDrawingPadding().padding(vertical = 14.dp)) {
-            val leftDp = with(density) { p.hingeLeftPx.toDp() }
-            val hingeDp = with(density) { (p.hingeRightPx - p.hingeLeftPx).toDp() }
-            skin.shell(Modifier.width(leftDp - 24.dp).fillMaxSize().padding(start = 12.dp, top = 30.dp)) { skin.screen(env, Modifier.fillMaxSize()) }
-            Spacer(Modifier.width(hingeDp + 24.dp))
-            skin.shell(Modifier.weight(1f).fillMaxSize().padding(end = 12.dp, top = 30.dp)) { skin.controls(env, Modifier.fillMaxSize()) }
-        }
-        else -> BoxWithConstraints(
-            Modifier.fillMaxSize().safeDrawingPadding().padding(start = 16.dp, end = 16.dp, top = 44.dp, bottom = 16.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            val wide = p is Posture.Wide
-            val aspect = if (wide) skin.wideAspect else skin.portraitAspect
-            val fitsHeight = maxWidth / maxHeight > aspect
-            val device = Modifier.aspectRatio(aspect, matchHeightConstraintsFirst = fitsHeight).widthIn(max = 1100.dp)
-            val body = skin.body
-            if (body != null) {
-                body(env, wide, device)
-            } else {
-                skin.shell(device) {
-                    if (wide) {
-                        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                            skin.screen(env, Modifier.weight(skin.screenWeight).fillMaxSize())
-                            skin.controls(env, Modifier.weight(1f - skin.screenWeight).fillMaxSize())
-                        }
-                    } else {
-                        Column(Modifier.fillMaxSize()) {
-                            skin.screen(env, Modifier.weight(skin.screenWeight).fillMaxWidth())
-                            skin.controls(env, Modifier.weight(1f - skin.screenWeight).fillMaxWidth())
-                        }
-                    }
-                }
-            }
-        }
+        SkinPicker(
+            current = skinId,
+            variants = variants,
+            customs = customs,
+            accessGranted = accessGranted,
+            demo = demo,
+            onPick = { SkinPrefs.select(it); pickerOpen = false },
+            onVariant = { id, v -> SkinPrefs.select(id); SkinPrefs.selectVariant(id, v) },
+            onDismiss = { pickerOpen = false },
+            onAddWidget = onAddWidget,
+            onGrantAccess = onGrantAccess,
+            onToggleDemo = onToggleDemo,
+        )
     }
 }
 
@@ -182,9 +140,9 @@ private fun Chip(text: String, modifier: Modifier = Modifier, highlight: Boolean
     Box(
         modifier
             .clip(RoundedCornerShape(50))
-            .background(if (highlight) Color(0xFFFF5A36) else Color.Black.copy(alpha = 0.45f))
+            .background(if (highlight) Color(0xFFFF5A36) else Color.White.copy(alpha = 0.1f))
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 7.dp),
+            .padding(horizontal = 14.dp, vertical = 8.dp),
     ) {
         Txt(text, TextStyle(color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold))
     }
@@ -212,7 +170,7 @@ private fun Onboarding(onGrant: () -> Unit, onDemo: () -> Unit) {
             Txt("RetroDeck", TextStyle(color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Black))
             Spacer(Modifier.height(10.dp))
             Txt(
-                "Play music in Spotify (or any player) and RetroDeck shows it on a retro device you can actually press, spin and scrub.",
+                "Play music in Spotify (or any player) and your phone becomes a retro device you can actually press, spin and scrub.",
                 TextStyle(color = Color(0xFFCFD2DA), fontSize = 15.sp, textAlign = TextAlign.Center, lineHeight = 21.sp),
                 maxLines = 6,
             )
@@ -224,55 +182,62 @@ private fun Onboarding(onGrant: () -> Unit, onDemo: () -> Unit) {
             )
             Spacer(Modifier.height(20.dp))
             Box(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Color(0xFFFF5A36))
-                    .clickable(onClick = onGrant)
-                    .padding(vertical = 14.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFFFF5A36)).clickable(onClick = onGrant).padding(vertical = 14.dp),
                 contentAlignment = Alignment.Center,
             ) { Txt("Allow access", TextStyle(color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)) }
             Spacer(Modifier.height(10.dp))
             Box(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .border(1.dp, Color(0xFF3A3C44), RoundedCornerShape(14.dp))
-                    .clickable(onClick = onDemo)
-                    .padding(vertical = 14.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).border(1.dp, Color(0xFF3A3C44), RoundedCornerShape(14.dp)).clickable(onClick = onDemo).padding(vertical = 14.dp),
                 contentAlignment = Alignment.Center,
             ) { Txt("Try the demo first", TextStyle(color = Color.White, fontSize = 15.sp)) }
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SkinPicker(current: String, onPick: (String) -> Unit, onDismiss: () -> Unit, onAddWidget: (() -> Unit)?) {
+private fun SkinPicker(
+    current: String,
+    variants: Map<String, Int>,
+    customs: Map<String, Int>,
+    accessGranted: Boolean,
+    demo: Boolean,
+    onPick: (String) -> Unit,
+    onVariant: (String, Int) -> Unit,
+    onDismiss: () -> Unit,
+    onAddWidget: (() -> Unit)?,
+    onGrantAccess: () -> Unit,
+    onToggleDemo: () -> Unit,
+) {    var editing by remember { mutableStateOf<String?>(null) }
+
     Box(
         Modifier
             .fillMaxSize()
             .background(Color.Black.copy(alpha = 0.78f))
             .clickable(remember { MutableInteractionSource() }, null, onClick = onDismiss)
             .safeDrawingPadding()
-            .padding(16.dp),
+            .padding(12.dp),
         contentAlignment = Alignment.BottomCenter,
     ) {
         Column(
             Modifier
-                .widthIn(max = 720.dp)
+                .widthIn(max = 760.dp)
+                .heightIn(max = 760.dp)
                 .clip(RoundedCornerShape(24.dp))
                 .background(Color(0xFF16171B))
                 .clickable(remember { MutableInteractionSource() }, null) {}
                 .padding(16.dp),
         ) {
             Txt("Choose your device", TextStyle(color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Black))
-            Row(Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Txt("Your home screen widget follows this too.", TextStyle(color = Color(0xFF8E93A0), fontSize = 13.sp), Modifier.weight(1f))
-                if (onAddWidget != null) Chip("+ Add widget", onClick = onAddWidget)
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!accessGranted) Chip("Connect music", highlight = true, onClick = onGrantAccess)
+                Chip(if (demo) "Demo: on" else "Demo: off", onClick = onToggleDemo)
+                if (onAddWidget != null) Chip("+ Home widget", onClick = onAddWidget)
             }
-            LazyVerticalGrid(GridCells.Adaptive(150.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            LazyVerticalGrid(GridCells.Adaptive(160.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(SkinCatalog.all, key = { it.id }) { s ->
                     val selected = s.id == current
+                    val v = variants[s.id] ?: 0
                     Column(
                         Modifier
                             .clip(RoundedCornerShape(16.dp))
@@ -281,16 +246,147 @@ private fun SkinPicker(current: String, onPick: (String) -> Unit, onDismiss: () 
                             .clickable { onPick(s.id) }
                             .padding(12.dp),
                     ) {
-                        Box(Modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(10.dp)).background(s.backdrop), contentAlignment = Alignment.Center) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                s.swatch.forEach { c -> Box(Modifier.size(20.dp).clip(CircleShape).background(c).border(1.dp, Color.White.copy(alpha = 0.4f), CircleShape)) }
+                        Txt(s.name, TextStyle(color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold))
+                        Txt("${s.inspiredBy} · ${s.era}", TextStyle(color = Color(0xFF8E93A0), fontSize = 11.sp), maxLines = 2)
+                        // wraps onto a second line instead of squashing the last swatch
+                        FlowRow(
+                            Modifier.padding(top = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            s.variants.forEachIndexed { i, variant ->
+                                Box(
+                                    Modifier
+                                        .size(24.dp)
+                                        .clip(CircleShape)
+                                        .background(variant.swatch)
+                                        .border(2.dp, if (i == v) Color.White else Color.White.copy(alpha = 0.15f), CircleShape)
+                                        .clickable { onVariant(s.id, i) },
+                                )
+                            }
+                            // custom color: rainbow ring; shows the saved color inside once one is picked
+                            val custom = customs[s.id]?.let { Color(it) }
+                            Box(
+                                Modifier
+                                    .size(24.dp)
+                                    .clip(CircleShape)
+                                    .background(Brush.sweepGradient(Rainbow))
+                                    .border(2.dp, if (v < 0) Color.White else Color.Transparent, CircleShape)
+                                    .clickable { editing = s.id },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Box(Modifier.size(14.dp).clip(CircleShape).background(custom ?: Color(0xFF22242A)), contentAlignment = Alignment.Center) {
+                                    if (custom == null) Txt("+", TextStyle(color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Black))
+                                }
                             }
                         }
-                        Txt(s.name, TextStyle(color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold), Modifier.padding(top = 8.dp))
-                        Txt("${s.inspiredBy} · ${s.era}", TextStyle(color = Color(0xFF8E93A0), fontSize = 11.sp), maxLines = 2)
                     }
                 }
             }
         }
+    }
+    editing?.let { id ->
+        ColorPickerDialog(
+            initial = customs[id]?.let { Color(it) } ?: SkinCatalog.byId(id).variants.first().swatch,
+            onDismiss = { editing = null },
+            onApply = { c -> SkinPrefs.select(id); SkinPrefs.setCustomColor(id, c.toArgb()); editing = null },
+        )
+    }
+}
+
+private val Rainbow = listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red)
+
+/** Hue / saturation / brightness picker for a device's custom body color. */
+@Composable
+private fun ColorPickerDialog(initial: Color, onDismiss: () -> Unit, onApply: (Color) -> Unit) {
+    val hsv0 = remember(initial) { FloatArray(3).also { android.graphics.Color.colorToHSV(initial.toArgb(), it) } }
+    var hue by remember { mutableFloatStateOf(hsv0[0]) }
+    var sat by remember { mutableFloatStateOf(hsv0[1]) }
+    var value by remember { mutableFloatStateOf(hsv0[2]) }
+    val color = Color.hsv(hue, sat, value)
+    BackHandler(onBack = onDismiss)
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.6f))
+            .clickable(remember { MutableInteractionSource() }, null, onClick = onDismiss)
+            .safeDrawingPadding()
+            .padding(24.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            Modifier
+                .widthIn(max = 420.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .background(Color(0xFF1C1D22))
+                .clickable(remember { MutableInteractionSource() }, null) {}
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Box(Modifier.size(52.dp).clip(CircleShape).background(color).border(2.dp, Color.White.copy(alpha = 0.3f), CircleShape))
+                Column {
+                    Txt("Custom color", TextStyle(color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Black))
+                    Txt("#%06X".format(color.toArgb() and 0xFFFFFF), TextStyle(color = Color(0xFF8E93A0), fontSize = 13.sp))
+                }
+            }
+            GradientBar("Hue", hue / 360f, Brush.horizontalGradient(Rainbow)) { hue = it * 360f }
+            GradientBar("Saturation", sat, Brush.horizontalGradient(listOf(Color.hsv(hue, 0f, value), Color.hsv(hue, 1f, value)))) { sat = it }
+            GradientBar("Brightness", value, Brush.horizontalGradient(listOf(Color.Black, Color.hsv(hue, sat, 1f)))) { value = it }
+            // a few quick picks
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(0xFFE53935, 0xFFFB8C00, 0xFFFDD835, 0xFF43A047, 0xFF00ACC1, 0xFF3949AB, 0xFF8E24AA, 0xFF212121, 0xFFF5F5F5).forEach { argb ->
+                    Box(
+                        Modifier.size(26.dp).clip(CircleShape).background(Color(argb)).border(1.dp, Color.White.copy(alpha = 0.25f), CircleShape).clickable {
+                            val hsv = FloatArray(3)
+                            android.graphics.Color.colorToHSV(argb.toInt(), hsv)
+                            hue = hsv[0]; sat = hsv[1]; value = hsv[2]
+                        },
+                    )
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(
+                    Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).border(1.dp, Color(0xFF3A3C44), RoundedCornerShape(14.dp)).clickable(onClick = onDismiss).padding(vertical = 13.dp),
+                    contentAlignment = Alignment.Center,
+                ) { Txt("Cancel", TextStyle(color = Color.White, fontSize = 15.sp)) }
+                Box(
+                    Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Color(0xFFFF5A36)).clickable { onApply(color) }.padding(vertical = 13.dp),
+                    contentAlignment = Alignment.Center,
+                ) { Txt("Use this color", TextStyle(color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GradientBar(label: String, fraction: Float, brush: Brush, onChange: (Float) -> Unit) {
+    val change by rememberUpdatedState(onChange)
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Txt(label, TextStyle(color = Color(0xFFCFD2DA), fontSize = 13.sp))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(28.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(brush)
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown()
+                        change((down.position.x / size.width).coerceIn(0f, 1f))
+                        while (true) {
+                            val ev = awaitPointerEvent()
+                            val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!ch.pressed) break
+                            change((ch.position.x / size.width).coerceIn(0f, 1f))
+                            ch.consume()
+                        }
+                    }
+                }
+                .drawBehind {
+                    val x = fraction * size.width
+                    drawCircle(Color.White, size.height * 0.42f, Offset(x.coerceIn(size.height / 2, size.width - size.height / 2), size.height / 2), style = Stroke(3.dp.toPx()))
+                },
+        )
     }
 }

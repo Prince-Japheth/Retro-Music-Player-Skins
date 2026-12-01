@@ -34,7 +34,7 @@ class MediaListenerService : NotificationListenerService() {
         val msm = getSystemService(MediaSessionManager::class.java)
         sessionManager = msm
         val component = ComponentName(this, MediaListenerService::class.java)
-        PlayerRepository.setListenerConnected(true)
+        PlayerRepository.setListenerConnected(true, this)
         try {
             msm.addOnActiveSessionsChangedListener(sessionsListener, component, main)
             rewatch(msm.getActiveSessions(component))

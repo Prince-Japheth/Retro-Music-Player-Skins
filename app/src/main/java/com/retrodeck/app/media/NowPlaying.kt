@@ -20,6 +20,8 @@ data class NowPlaying(
     val isDemo: Boolean = false,
     /** Increments whenever the track changes, handy for animations and "issue numbers". */
     val trackSerial: Int = 0,
+    val shuffle: Boolean = false,
+    val repeat: Repeat = Repeat.Off,
 ) {
     val hasTrack: Boolean get() = title.isNotBlank()
 
@@ -35,3 +37,5 @@ data class NowPlaying(
         val Empty = NowPlaying()
     }
 }
+
+enum class Repeat { Off, All, One }

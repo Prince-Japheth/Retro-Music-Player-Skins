@@ -3,8 +3,10 @@ package com.retrodeck.app.ui
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -13,6 +15,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -22,7 +27,7 @@ import androidx.window.layout.WindowInfoTracker
 import com.retrodeck.app.SkinPrefs
 import com.retrodeck.app.media.MediaListenerService
 import com.retrodeck.app.media.PlayerRepository
-import com.retrodeck.app.ui.skins.Posture
+import com.retrodeck.app.ui.skins.Form
 import com.retrodeck.app.widget.RetroWidgetReceiver
 
 class MainActivity : ComponentActivity() {
@@ -30,28 +35,32 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        if (intent?.getBooleanExtra(EXTRA_DEMO, false) == true) PlayerRepository.startDemo()
-        intent?.getStringExtra(EXTRA_SKIN)?.let { SkinPrefs.select(it) }
+        goImmersive()
+        handleExtras(intent)
 
         setContent {
             val np by PlayerRepository.state.collectAsStateWithLifecycle()
             val demo by PlayerRepository.demoMode.collectAsStateWithLifecycle()
             val skinId by SkinPrefs.skinId.collectAsStateWithLifecycle()
+            val variants by SkinPrefs.variants.collectAsStateWithLifecycle()
+            val customs by SkinPrefs.customColors.collectAsStateWithLifecycle()
             val lifecycle = LocalLifecycleOwner.current
             var accessGranted by remember { mutableStateOf(MediaListenerService.isAccessGranted(this)) }
-            var posture by remember { mutableStateOf<FoldingFeature?>(null) }
+            var tabletop by remember { mutableStateOf<Form.Tabletop?>(null) }
 
-            // Re-check access every time we come back from Settings.
             LaunchedEffect(lifecycle) {
                 lifecycle.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                     accessGranted = MediaListenerService.isAccessGranted(this@MainActivity)
                 }
             }
-            // Hinge / fold tracking for flip & fold phones (no-op on regular phones).
+            // Hinge tracking for flip & fold phones (no-op on regular phones).
             LaunchedEffect(lifecycle) {
                 lifecycle.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                     WindowInfoTracker.getOrCreate(this@MainActivity).windowLayoutInfo(this@MainActivity).collect { info ->
-                        posture = info.displayFeatures.filterIsInstance<FoldingFeature>().firstOrNull()
+                        val f = info.displayFeatures.filterIsInstance<FoldingFeature>().firstOrNull()
+                        tabletop = if (f != null && f.state == FoldingFeature.State.HALF_OPENED && f.orientation == FoldingFeature.Orientation.HORIZONTAL) {
+                            Form.Tabletop(f.bounds.top.toFloat(), f.bounds.bottom.toFloat())
+                        } else null
                     }
                 }
             }
@@ -59,19 +68,36 @@ class MainActivity : ComponentActivity() {
             PlayerScreen(
                 np = np,
                 skinId = skinId,
-                fold = posture.toPosture(),
+                variants = variants,
+                customs = customs,
+                tabletop = tabletop,
                 accessGranted = accessGranted,
                 demo = demo,
-                onSelectSkin = SkinPrefs::select,
                 onGrantAccess = { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) },
                 onToggleDemo = { if (demo) PlayerRepository.stopDemo() else PlayerRepository.startDemo() },
-                onAddWidget = if (canPinWidget) ({ pinWidget() }) else null,
+                onAddWidget = if (AppWidgetManager.getInstance(this).isRequestPinAppWidgetSupported) ({ pinWidget() }) else null,
             )
         }
     }
 
-    private val canPinWidget: Boolean
-        get() = AppWidgetManager.getInstance(this).isRequestPinAppWidgetSupported
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) goImmersive()
+    }
+
+    /** The whole phone face is the device, so hide the system bars (swipe to peek) and paint under the cutout. */
+    private fun goImmersive() {
+        if (Build.VERSION.SDK_INT >= 28) {
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode = if (Build.VERSION.SDK_INT >= 30) WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                else WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            hide(WindowInsetsCompat.Type.systemBars())
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+    }
 
     private fun pinWidget() {
         AppWidgetManager.getInstance(this).requestPinAppWidget(ComponentName(this, RetroWidgetReceiver::class.java), null, null)
@@ -79,24 +105,20 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        handleExtras(intent)
+    }
+
+    private fun handleExtras(intent: Intent?) {
+        intent ?: return
         intent.getStringExtra(EXTRA_SKIN)?.let { SkinPrefs.select(it) }
+        if (intent.hasExtra(EXTRA_VARIANT)) SkinPrefs.selectVariant(SkinPrefs.skinId.value, intent.getIntExtra(EXTRA_VARIANT, 0))
         if (intent.getBooleanExtra(EXTRA_DEMO, false)) PlayerRepository.startDemo()
     }
 
     companion object {
-        /** Debug/testing helpers: `adb shell am start -n ... --es skin walktape --ez demo true` */
+        /** Testing helpers: `adb shell am start -n ... --es skin walktape --ei variant 1 --ez demo true` */
         const val EXTRA_SKIN = "skin"
+        const val EXTRA_VARIANT = "variant"
         const val EXTRA_DEMO = "demo"
-    }
-}
-
-private fun FoldingFeature?.toPosture(): Posture? {
-    val f = this ?: return null
-    if (f.state != FoldingFeature.State.HALF_OPENED) return null
-    val b = f.bounds
-    return if (f.orientation == FoldingFeature.Orientation.HORIZONTAL) {
-        Posture.Tabletop(b.top.toFloat(), b.bottom.toFloat())
-    } else {
-        Posture.Book(b.left.toFloat(), b.right.toFloat())
     }
 }

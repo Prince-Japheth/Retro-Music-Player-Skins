@@ -35,6 +35,27 @@ object ArtCache {
         return Bitmap.createBitmap(px, size, size, Bitmap.Config.ARGB_8888)
     }
 
+    private var ditherSrc: Bitmap? = null
+    private var ditherN = 0
+    private var ditherOut: BooleanArray? = null
+
+    /** 1-bit ordered (Bayer) dither of the art into an [n]x[n] dot grid; true = dark dot. Cached per bitmap. */
+    fun dither(src: Bitmap, n: Int): BooleanArray {
+        if (src === ditherSrc && n == ditherN) ditherOut?.let { return it }
+        val lum = luminanceGrid(src, n, n)
+        // stretch contrast so small LCDs still read the image
+        val lo = lum.minOrNull() ?: 0f
+        val hi = lum.maxOrNull() ?: 1f
+        val bayer = floatArrayOf(0f, 8f, 2f, 10f, 12f, 4f, 14f, 6f, 3f, 11f, 1f, 9f, 15f, 7f, 13f, 5f)
+        val out = BooleanArray(n * n) { i ->
+            val v = if (hi > lo) (lum[i] - lo) / (hi - lo) else lum[i]
+            val t = (bayer[(i / n % 4) * 4 + (i % n % 4)] + 0.5f) / 16f
+            v < t
+        }
+        ditherSrc = src; ditherN = n; ditherOut = out
+        return out
+    }
+
     /** Luminance grid (0 = black, 1 = white) used for the newspaper halftone. */
     fun luminanceGrid(src: Bitmap, cols: Int, rows: Int): FloatArray {
         val small = Bitmap.createScaledBitmap(src, cols, rows, true)

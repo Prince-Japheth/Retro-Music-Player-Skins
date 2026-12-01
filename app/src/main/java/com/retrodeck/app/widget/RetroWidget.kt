@@ -2,169 +2,155 @@ package com.retrodeck.app.widget
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.widget.RemoteViews
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.glance.appwidget.AndroidRemoteViews
+import com.retrodeck.app.R
+import com.retrodeck.app.media.BatteryMonitor
+import com.retrodeck.app.ui.skins.WidgetAnim
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
 import androidx.glance.ImageProvider
+import androidx.glance.LocalContext
 import androidx.glance.LocalSize
+import androidx.glance.action.Action
 import androidx.glance.action.ActionParameters
+import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
-import androidx.glance.action.actionStartActivity
-import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
-import androidx.glance.background
-import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
-import androidx.glance.layout.Column
 import androidx.glance.layout.ContentScale
-import androidx.glance.layout.Row
-import androidx.glance.layout.Spacer
-import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxSize
-import androidx.glance.layout.fillMaxWidth
-import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
-import androidx.glance.layout.width
-import androidx.glance.text.FontFamily
-import androidx.glance.text.FontWeight
-import androidx.glance.text.Text
-import androidx.glance.text.TextStyle
-import androidx.glance.unit.ColorProvider
 import com.retrodeck.app.SkinPrefs
 import com.retrodeck.app.media.NowPlaying
 import com.retrodeck.app.media.PlayerRepository
 import com.retrodeck.app.ui.MainActivity
+import com.retrodeck.app.ui.skins.Skin
 import com.retrodeck.app.ui.skins.SkinCatalog
-import com.retrodeck.app.ui.skins.WidgetFont
-import com.retrodeck.app.ui.skins.WidgetStyle
+import com.retrodeck.app.ui.skins.WidgetFrame
 
 /**
- * Home-screen player that wears the same skin as the app.
- * Widgets can't animate smoothly, so it shows the skin's colors, type and art with tap controls.
+ * Home-screen widget drawn as a miniature of the selected device. Widgets can't run custom drawing,
+ * so the device is painted into a bitmap with the same renderer the app uses, and invisible tap
+ * targets are laid exactly over its buttons.
  */
 class RetroWidget : GlanceAppWidget() {
 
-    override val sizeMode = SizeMode.Responsive(setOf(SMALL, MEDIUM, LARGE))
+    // Exact: the bitmap and its tap targets must be laid out at the widget's real size, or they drift apart.
+    override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        provideContent {
-            // Collected (not snapshotted) so a live widget session follows track + skin changes.
-            val np by PlayerRepository.state.collectAsState()
-            val skinId by SkinPrefs.skinId.collectAsState()
-            val skin = SkinCatalog.byId(skinId)
-            val art = remember(np.art) { np.art?.let { widgetArt(it) } }
-            Content(skin.name, skin.widget, np, art)
-        }
-    }
-
-    private fun widgetArt(src: Bitmap): Bitmap {
-        val max = 180
-        if (src.width <= max && src.height <= max) return src
-        val s = max.toFloat() / maxOf(src.width, src.height)
-        return Bitmap.createScaledBitmap(src, (src.width * s).toInt().coerceAtLeast(1), (src.height * s).toInt().coerceAtLeast(1), true)
+        provideContent { Content() }
     }
 
     @Composable
-    private fun Content(skinName: String, st: WidgetStyle, np: NowPlaying, art: Bitmap?) {
+    private fun Content() {
+        val np by PlayerRepository.state.collectAsState()
+        val skinId by SkinPrefs.skinId.collectAsState()
+        val variants by SkinPrefs.variants.collectAsState()
+        val skin = SkinCatalog.byId(skinId)
+        val variant = variants[skin.id] ?: 0
+        val customs by SkinPrefs.customColors.collectAsState()
+        val custom = if (variant < 0) customs[skin.id]?.let { androidx.compose.ui.graphics.Color(it) } else null
         val size = LocalSize.current
-        val font = when (st.font) { WidgetFont.Mono -> FontFamily.Monospace; WidgetFont.Serif -> FontFamily.Serif; WidgetFont.Sans -> FontFamily.SansSerif }
-        val ink = ColorProvider(st.screenInk)
-        val compact = size.height < 100.dp
-        val showArt = size.width >= 220.dp && !compact
+        val context = LocalContext.current
+        val density = context.resources.displayMetrics.density
+        // Render at device resolution, capped so the bitmap stays within RemoteViews limits.
+        val pxPerDp = minOf(density, 900f / size.width.value)
+        val w = size.width.value * pxPerDp
+        val h = size.height.value * pxPerDp
+        val geo = skin.widgetLayout(w, h)
+        val battery by BatteryMonitor.state.collectAsState()
+        val base = WidgetFrame(np, variant, np.art, geo, battery = battery, custom = custom)
+        val bmp = runCatching { render(skin, base, w, h) }.getOrElse { ImageBitmap(1, 1).asAndroidBitmap() }
+        val anim = skin.widgetAnim?.takeIf { np.isPlaying }
+        val frames = anim?.let { runCatching { renderFrames(context, skin, base, it, w, h) }.getOrNull() }
 
-        Column(
-            GlanceModifier
-                .fillMaxSize()
-                .cornerRadius(22.dp)
-                .background(st.body)
-                .padding(10.dp)
-                .clickable(actionStartActivity<MainActivity>()),
-        ) {
-            // "screen"
-            Row(
-                GlanceModifier
-                    .fillMaxWidth()
-                    .defaultWeight()
-                    .cornerRadius(12.dp)
-                    .background(st.screen)
-                    .padding(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (showArt) {
-                    val artSize = (size.height - 70.dp).coerceIn(40.dp, 120.dp)
-                    if (art != null) {
-                        Image(ImageProvider(art), "Album art", GlanceModifier.size(artSize).cornerRadius(6.dp), contentScale = ContentScale.Crop)
-                    } else {
-                        Box(GlanceModifier.size(artSize).cornerRadius(6.dp).background(st.accent), contentAlignment = Alignment.Center) {
-                            Text("♪", style = TextStyle(color = ColorProvider(st.screen), fontSize = 28.sp))
-                        }
-                    }
-                    Spacer(GlanceModifier.width(10.dp))
+        Box(GlanceModifier.fillMaxSize().clickable(actionStartActivity<MainActivity>())) {
+            Image(ImageProvider(bmp), describe(np, skin), GlanceModifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
+            if (frames != null) {
+                val (region, list) = frames
+                val rv = RemoteViews(context.packageName, R.layout.widget_flipper)
+                rv.removeAllViews(R.id.flipper) // the launcher reuses the flipper; drop the previous skin's frames
+                list.forEach { f ->
+                    val fv = RemoteViews(context.packageName, R.layout.widget_frame)
+                    fv.setImageViewBitmap(R.id.frame, f)
+                    rv.addView(R.id.flipper, fv)
                 }
-                Column(GlanceModifier.defaultWeight()) {
-                    Text(
-                        if (np.hasTrack) np.title else "Nothing playing",
-                        style = TextStyle(color = ink, fontSize = if (compact) 14.sp else 16.sp, fontWeight = FontWeight.Bold, fontFamily = font),
-                        maxLines = 1,
-                    )
-                    Text(
-                        if (np.hasTrack) np.artist else "Open Spotify to start",
-                        style = TextStyle(color = ink, fontSize = 12.sp, fontFamily = font),
-                        maxLines = 1,
-                    )
-                    if (!compact) {
-                        Text(
-                            skinName.uppercase() + if (np.isPlaying) "  ▶" else "  ❚❚",
-                            style = TextStyle(color = ColorProvider(st.accent), fontSize = 10.sp, fontWeight = FontWeight.Bold, fontFamily = font),
-                            maxLines = 1,
-                        )
-                    }
+                Box(GlanceModifier.padding(start = (region.left / pxPerDp).dp, top = (region.top / pxPerDp).dp)) {
+                    AndroidRemoteViews(rv, GlanceModifier.size((region.width / pxPerDp).dp, (region.height / pxPerDp).dp))
                 }
             }
-            Spacer(GlanceModifier.height(8.dp))
-            // buttons
-            Row(GlanceModifier.fillMaxWidth().height(if (compact) 34.dp else 42.dp), verticalAlignment = Alignment.CenterVertically) {
-                WidgetButton("◀◀", st, false, actionRunCallback<PreviousAction>(), GlanceModifier.defaultWeight())
-                Spacer(GlanceModifier.width(8.dp))
-                WidgetButton(if (np.isPlaying) "❚❚" else "▶", st, true, actionRunCallback<PlayPauseAction>(), GlanceModifier.defaultWeight())
-                Spacer(GlanceModifier.width(8.dp))
-                WidgetButton("▶▶", st, false, actionRunCallback<NextAction>(), GlanceModifier.defaultWeight())
+            val actions: List<Action> = listOf(actionRunCallback<PreviousAction>(), actionRunCallback<PlayPauseAction>(), actionRunCallback<NextAction>())
+            geo.buttons.take(3).forEachIndexed { i, r ->
+                Box(GlanceModifier.padding(start = (r.left / pxPerDp).dp, top = (r.top / pxPerDp).dp)) {
+                    Box(GlanceModifier.size((r.width / pxPerDp).dp, (r.height / pxPerDp).dp).clickable(actions[i])) {}
+                }
             }
         }
     }
 
-    @Composable
-    private fun WidgetButton(label: String, st: WidgetStyle, primary: Boolean, action: androidx.glance.action.Action, modifier: GlanceModifier) {
-        Box(
-            modifier
-                .fillMaxHeight()
-                .cornerRadius(10.dp)
-                .background(if (primary) st.accent else st.buttonFace)
-                .clickable(action),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(label, style = TextStyle(color = ColorProvider(if (primary) Color.White else st.buttonInk), fontSize = 16.sp, fontWeight = FontWeight.Bold))
+    private fun describe(np: NowPlaying, skin: Skin) =
+        if (np.hasTrack) "${skin.name}: ${np.title} by ${np.artist}" else "${skin.name}: nothing playing"
+
+    /**
+     * Pre-renders the moving part of the device as a short loop. The frame count is capped so all
+     * bitmaps stay inside the launcher's RemoteViews memory budget.
+     */
+    private fun renderFrames(context: Context, skin: Skin, base: WidgetFrame, anim: WidgetAnim, w: Float, h: Float): Pair<Rect, List<Bitmap>>? {
+        val r = anim.region(base.geo, w, h).intersect(Rect(0f, 0f, w, h))
+        val region = Rect(r.left.toInt().toFloat(), r.top.toInt().toFloat(), r.right.toInt().toFloat(), r.bottom.toInt().toFloat())
+        if (region.width < 2 || region.height < 2) return null
+        val dm = context.resources.displayMetrics
+        // System cap is screen-size x 4 bytes x 1.5. Glance sends the widget for portrait *and* landscape,
+        // so each copy gets well under half of it.
+        val budget = dm.widthPixels.toLong() * dm.heightPixels * 4 * 3 / 2 * 4 / 10
+        val frameBytes = region.width.toLong() * region.height.toLong() * 4
+        val n = anim.frames
+        // Big moving areas (e.g. a whole boombox) get rendered at lower resolution to fit the budget.
+        val room = (budget - w.toLong() * h.toLong() * 4).coerceAtLeast(0)
+        val scale = kotlin.math.sqrt(room.toDouble() / (n * frameBytes)).coerceAtMost(1.0).toFloat()
+        if (scale < 0.33f) return null
+        val fw = (region.width * scale).toInt().coerceAtLeast(1)
+        val fh = (region.height * scale).toInt().coerceAtLeast(1)
+        val frames = List(n) { k ->
+            val f = WidgetFrame(base.np, base.variant, base.art, base.geo, t = k * anim.dt, timeMs = k * 110L, battery = base.battery, custom = base.custom)
+            val img = ImageBitmap(fw, fh)
+            CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(img), Size(w, h)) {
+                scale(scale, scale, Offset.Zero) { translate(-region.left, -region.top) { skin.widget(this, f) } }
+            }
+            img.asAndroidBitmap()
         }
+        return region to frames
     }
 
-    companion object {
-        private val SMALL = DpSize(160.dp, 80.dp)
-        private val MEDIUM = DpSize(250.dp, 110.dp)
-        private val LARGE = DpSize(300.dp, 180.dp)
+    private fun render(skin: Skin, frame: WidgetFrame, w: Float, h: Float): Bitmap {
+        val img = ImageBitmap(w.toInt().coerceAtLeast(1), h.toInt().coerceAtLeast(1))
+        CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(img), Size(w, h)) {
+            skin.widget(this, frame)
+        }
+        return img.asAndroidBitmap()
     }
 }
 

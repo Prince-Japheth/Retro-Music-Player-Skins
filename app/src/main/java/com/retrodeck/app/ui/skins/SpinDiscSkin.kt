@@ -1,209 +1,309 @@
 package com.retrodeck.app.ui.skins
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.translate
+import com.retrodeck.app.media.NowPlaying
+import com.retrodeck.app.ui.render.Align
+import com.retrodeck.app.ui.render.repeatIcon
+import com.retrodeck.app.ui.render.shuffleIcon
+import com.retrodeck.app.ui.render.DomeButton
+import com.retrodeck.app.ui.render.Faces
+import com.retrodeck.app.ui.render.SevenSeg
+import com.retrodeck.app.ui.render.SlideSwitch
+import com.retrodeck.app.ui.render.circlePath
+import com.retrodeck.app.ui.render.darken
+import com.retrodeck.app.ui.render.domeButton
+import com.retrodeck.app.ui.render.dropShadow
+import com.retrodeck.app.ui.render.glow
+import com.retrodeck.app.ui.render.innerShadow
+import com.retrodeck.app.ui.render.lighten
+import com.retrodeck.app.ui.render.plastic
+import com.retrodeck.app.ui.render.recess
+import com.retrodeck.app.ui.render.rrect
+import com.retrodeck.app.ui.render.spunMetal
+import com.retrodeck.app.ui.render.text
+import kotlin.math.max
+import kotlin.math.min
 
-private val Chrome = Color(0xFFD9DCE1)
-private val Backlight = Color(0xFFFFB347)
-private val BacklightInk = Color(0xFF3B2200)
+private val SdVariants = listOf(Variant("Silver", Color(0xFFD3D7DC)), Variant("Graphite", Color(0xFF5A5E66)), Variant("Ice Blue", Color(0xFF9FC3DA)))
+private val Amber = Color(0xFFFFB13B)
+private val AmberInk = Color(0xFF3A2200)
+
+private class SdLayout(
+    val lid: Offset, val lidR: Float, val window: Rect, val lcd: Rect, val keys: List<Rect>, val hold: Rect, val volDn: Rect, val volUp: Rect, val u: Float,
+    val shuffle: Rect, val repeat: Rect,
+) {
+    /** OPEN key on the body, in the free corner below-right of the round lid (clear of the disc). */
+    val latch get() = Rect(lid.x + lidR * 0.58f, lid.y + lidR * 0.84f, lid.x + lidR * 1.02f, lid.y + lidR * 1.05f)
+}
+
+private fun sdLayout(s: DeviceScope, form: Form): SdLayout {
+    val w = s.w
+    val h = s.h
+    if (form is Form.Landscape) {
+        val d = h * 0.9f
+        val lid = Offset(max(s.safeLeft, 0f) + w * 0.03f + d / 2, h / 2)
+        val px = lid.x + d / 2 + w * 0.05f
+        val pw = w - s.safeRight - w * 0.04f - px
+        val lcd = Rect(px, h * 0.12f, px + pw, h * 0.12f + h * 0.26f)
+        val kr = min(pw / 10f, h * 0.085f) * 1.16f
+        val ky = lcd.bottom + h * 0.2f
+        val keys = List(4) { i -> Rect(Offset(px + pw * (0.125f + i * 0.25f), ky), kr * if (i == 2) 1.25f else 1f) }
+        return SdLayout(lid, d / 2, Rect(lid, d * 0.33f), lcd, keys,
+            Rect(px, h * 0.8f, px + pw * 0.2f, h * 0.8f + h * 0.07f),
+            Rect(Offset(px + pw * 0.72f, h * 0.84f), kr * 0.6f), Rect(Offset(px + pw * 0.9f, h * 0.84f), kr * 0.6f), h,
+            Rect(Offset(px + pw * 0.36f, h * 0.84f), kr * 0.6f), Rect(Offset(px + pw * 0.52f, h * 0.84f), kr * 0.6f))
+    }
+    val tabletop = form as? Form.Tabletop
+    val top = max(s.safeTop, 0f) + w * 0.04f
+    var d = w * 0.94f
+    if (tabletop != null) d = min(d, tabletop.hingeTop - top - w * 0.04f)
+    val lid = Offset(w / 2, top + d / 2)
+    val pTop = (tabletop?.hingeBottom ?: (top + d)) + w * 0.06f
+    val avail = h - pTop - max(s.safeBottom, 0f)
+    val lcd = Rect(w * 0.1f, pTop, w * 0.9f, pTop + min(w * 0.2f, avail * 0.3f))
+    val kr = min(w * 0.075f, avail * 0.11f) * 1.16f
+    val ky = lcd.bottom + (avail - lcd.height) * 0.36f
+    val keys = List(4) { i -> Rect(Offset(w * (0.18f + i * 0.213f), ky), kr * if (i == 2) 1.25f else 1f) }
+    val by = lcd.bottom + (avail - lcd.height) * 0.74f
+    return SdLayout(lid, d / 2, Rect(lid, d * 0.33f), lcd, keys,
+        Rect(w * 0.08f, by - w * 0.035f, w * 0.24f, by + w * 0.035f),
+        Rect(Offset(w * 0.72f, by), kr * 0.6f), Rect(Offset(w * 0.87f, by), kr * 0.6f), w,
+        Rect(Offset(w * 0.38f, by), kr * 0.6f), Rect(Offset(w * 0.53f, by), kr * 0.6f))
+}
 
 val SpinDiscSkin = Skin(
     id = "spindisc",
     name = "SpinDisc 99",
     inspiredBy = "Portable CD player",
     era = "late 90s",
-    backdrop = Brush.verticalGradient(listOf(Color(0xFF18C5C5), Color(0xFF0B5E7A))),
-    portraitAspect = 0.74f,
-    wideAspect = 1.65f,
-    screenWeight = 0.72f,
-    swatch = listOf(Chrome, Color(0xFF9BA3AE), Backlight),
-    widget = WidgetStyle(
-        body = Color(0xFFC9CDD3), screen = Backlight, screenInk = BacklightInk,
-        buttonFace = Color(0xFF9BA3AE), buttonInk = Color(0xFF1F242B), accent = Color(0xFF00A6C8), font = WidgetFont.Mono,
-    ),
-    shell = { modifier, content ->
-        Box(
-            modifier
-                .shadow(18.dp, RoundedCornerShape(48.dp))
-                .clip(RoundedCornerShape(48.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFFF2F4F7), Chrome, Color(0xFFA9AFB8), Chrome)))
-                .padding(18.dp),
-            content = content,
-        )
-    },
-    screen = { env, modifier ->
-        BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
-            DiscLid(env, Modifier.size(minOf(maxWidth, maxHeight)))
-        }
-    },
-    controls = { env, modifier -> DiscControls(env, modifier) },
+    variants = SdVariants,
+    device = { env -> SpinDiscDevice(env) },
+    widgetLayout = { w, h -> sdWidgetGeo(w, h) },
+    widget = { f -> drawSdWidget(f) },
+    // 8 frames x 45° = one full, seamless revolution of the disc
+    widgetAnim = WidgetAnim({ _, w, h -> val (c, d) = sdWidgetLid(w, h); Rect(c, d * 0.33f) }, frames = 8, dt = 45f / 280f),
 )
 
 @Composable
-private fun DiscLid(env: SkinEnv, modifier: Modifier) {
+private fun SpinDiscDevice(env: SkinEnv) {
     val np = env.np
-    val clock = rememberMusicClock(np.isPlaying, spinUpSeconds = 1.6f) // discs coast down slowly
-    Box(
-        modifier
-            .shadow(10.dp, CircleShape)
-            .clip(CircleShape)
-            .background(Brush.sweepGradient(listOf(Chrome, Color(0xFFF7F8FA), Color(0xFF9DA4AE), Chrome, Color(0xFFFFFFFF), Chrome)))
-            .drawBehind {
-                // concentric machining rings on the lid
-                var r = size.minDimension / 2
-                while (r > size.minDimension * 0.38f) {
-                    drawCircle(Color.Black.copy(alpha = 0.035f), r, style = Stroke(1f)); r -= 3f
-                }
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        // tinted window
-        Box(
-            Modifier
-                .fillMaxSize(0.76f)
-                .clip(CircleShape)
-                .background(Color(0xFF1C2630))
-                .border(4.dp, Color(0xFF8B929C), CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            // the disc
-            Box(
-                Modifier
-                    .fillMaxSize(0.94f)
-                    .graphicsLayer { rotationZ = clock.t * 290f }
-                    .clip(CircleShape)
-                    .background(
-                        Brush.sweepGradient(
-                            listOf(
-                                Color(0xFFE6E9EE), Color(0xFFB4F0FF), Color(0xFFEDE0FF), Color(0xFFFFF2B8),
-                                Color(0xFFE6E9EE), Color(0xFFC8FFD9), Color(0xFFFFC9E8), Color(0xFFE6E9EE),
-                            ),
-                        ),
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                AlbumArt(np, Modifier.fillMaxSize(0.62f), CircleShape)
-                // spindle hole
-                Box(Modifier.fillMaxSize(0.12f).clip(CircleShape).background(Color(0xFFDADDE2)).border(2.dp, Color(0xFF9AA0A8), CircleShape))
-            }
-            // static glass glare (doesn't spin)
-            Box(Modifier.fillMaxSize().drawBehind {
-                drawArc(Color.White.copy(alpha = 0.18f), 200f, 70f, false, style = Stroke(size.minDimension * 0.08f),
-                    topLeft = Offset(size.width * 0.1f, size.height * 0.1f), size = androidx.compose.ui.geometry.Size(size.width * 0.8f, size.height * 0.8f))
-            })
-        }
-        Txt(
-            "ANTI-SKIP",
-            TextStyle(color = Color(0xFF5B636E), fontSize = 8.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold),
-            Modifier.align(Alignment.BottomCenter).padding(bottom = 9.dp),
-        )
-    }
-}
-
-@Composable
-private fun DiscControls(env: SkinEnv, modifier: Modifier) {
-    val np = env.np
+    val body = SdVariants.pick(env.variant, env.custom)
+    val clock = rememberMusicClock(np.isPlaying, spinUpSeconds = 1.8f) // discs coast down slowly
     val pos = rememberLivePosition(np)
+    val art = rememberArt(np.art)
     var hold by remember { mutableStateOf(false) }
-    val mono = TextStyle(color = BacklightInk, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
-    Column(modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        // backlit LCD strip
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(8.dp))
-                .background(Color(0xFF3C4048))
-                .padding(4.dp)
-                .clip(RoundedCornerShape(5.dp))
-                .background(Brush.verticalGradient(listOf(Backlight.lighten(0.25f), Backlight)))
-                .padding(horizontal = 10.dp, vertical = 5.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Txt(if (hold) "HOLD" else "TRK %02d".format(np.trackSerial % 100), mono.copy(fontSize = 15.sp))
-                Spacer(Modifier.weight(1f))
-                Txt(if (np.isPlaying) "▶" else "❚❚", mono.copy(fontSize = 13.sp))
-                Spacer(Modifier.width(10.dp))
-                Txt(formatTime(pos), mono.copy(fontSize = 22.sp))
-            }
-            MarqueeText(if (np.hasTrack) "${np.title} — ${np.artist}" else "NO DISC", mono.copy(fontSize = 12.sp))
+    val battery = rememberBattery()
+    DeviceBox {
+        val L = remember(w, h, env.form, safeTop, safeBottom) { sdLayout(this, env.form) }
+        Canvas(Modifier.at(Rect(0f, 0f, w, h))) { drawSdBody(L, body) }
+        Canvas(Modifier.at(L.window)) { drawDiscWindow(np, art, clock.t) }
+        Canvas(Modifier.at(L.lcd)) { drawSdLcd(np, pos, hold, battery.value) }
+        val glyphs = listOf("⏮", "■", if (np.isPlaying) "❚❚" else "▶", "⏭")
+        val acts = listOf<() -> Unit>({ env.actions.previous() }, { env.actions.stop() }, { env.actions.playPause() }, { env.actions.next() })
+        L.keys.forEachIndexed { i, r ->
+            DomeButton(acts[i], Modifier.at(r), if (i == 2) Color(0xFF2B8FD6) else body.darken(0.12f), glyphs[i],
+                labelColor = if (i == 2) Color.White.copy(alpha = 0.9f) else Color(0xFF2A2E35), gloss = 0.35f, enabled = !hold)
         }
-        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-            DiscKey("⏮", !hold) { env.actions.previous() }
-            DiscKey("■", !hold) { env.actions.stop() }
-            DiscKey(if (np.isPlaying) "❚❚" else "▶", !hold, big = true) { env.actions.playPause() }
-            DiscKey("⏭", !hold) { env.actions.next() }
-            HoldSwitch(hold) { hold = !hold }
+        DomeButton({ env.actions.volumeDown() }, Modifier.at(L.volDn), body.darken(0.2f), "–", Color(0xFF2A2E35), gloss = 0.3f, enabled = !hold)
+        DomeButton({ env.actions.volumeUp() }, Modifier.at(L.volUp), body.darken(0.2f), "+", Color(0xFF2A2E35), gloss = 0.3f, enabled = !hold)
+        SlideSwitch(hold, { hold = !hold }, Modifier.at(L.hold), Color(0xFF3C4048), Color(0xFFE9ECEF), Color(0xFFFF6A3D))
+        com.retrodeck.app.ui.render.Pressable({ env.actions.toggleShuffle() }, Modifier.at(L.shuffle), enabled = !hold) { p ->
+            val r = size.minDimension / 2 / 1.16f
+            domeButton(center, r, body.darken(0.2f), p, gloss = 0.3f)
+            shuffleIcon(center + Offset(0f, if (p) r * 0.04f else 0f), r * 0.9f, if (np.shuffle) Color(0xFF0E6FB8) else Color(0xFF2A2E35))
         }
+        com.retrodeck.app.ui.render.Pressable({ env.actions.cycleRepeat() }, Modifier.at(L.repeat), enabled = !hold) { p ->
+            val r = size.minDimension / 2 / 1.16f
+            domeButton(center, r, body.darken(0.2f), p, gloss = 0.3f)
+            repeatIcon(center + Offset(0f, if (p) r * 0.04f else 0f), r * 0.9f, if (np.repeat != com.retrodeck.app.media.Repeat.Off) Color(0xFF0E6FB8) else Color(0xFF2A2E35), np.repeat == com.retrodeck.app.media.Repeat.One)
+        }
+        // the lid's OPEN latch swaps the "disc" — i.e. opens the skins menu
+        com.retrodeck.app.ui.render.RubberKey({ env.actions.openMenu() }, Modifier.at(L.latch), Color(0xFF4A505A), "OPEN · SKINS",
+            if (body.red < 0.5f) Color(0xFFD8DCE2) else Color(0xFF3F454E), icon = { c, sz, col ->
+                drawPath(androidx.compose.ui.graphics.Path().apply { moveTo(c.x, c.y - sz * 0.45f); lineTo(c.x + sz * 0.45f, c.y + sz * 0.1f); lineTo(c.x - sz * 0.45f, c.y + sz * 0.1f); close() }, col)
+                drawRect(col, Offset(c.x - sz * 0.45f, c.y + sz * 0.22f), Size(sz * 0.9f, sz * 0.18f))
+            })
     }
 }
 
-@Composable
-private fun DiscKey(glyph: String, enabled: Boolean, big: Boolean = false, onClick: () -> Unit) {
-    val s = if (big) 64.dp else 48.dp
-    PressButton(onClick, Modifier.size(s), CircleShape, depth = 4.dp, enabled = enabled) { pressed ->
-        Box(
-            Modifier
-                .matchParentSize()
-                .background(Brush.radialGradient(listOf(Color.White, if (big) Color(0xFF00A6C8) else Color(0xFFB9BFC8), Color(0xFF7C838E))))
-                .graphicsLayer { alpha = if (enabled) 1f else 0.5f },
-            contentAlignment = Alignment.Center,
-        ) {
-            Txt(glyph, TextStyle(color = Color(0xFF1F242B), fontSize = if (big) 20.sp else 15.sp, fontWeight = FontWeight.Black))
+private fun DrawScope.drawSdBody(L: SdLayout, body: Color) {
+    val u = L.u
+    plastic(rrect(Rect(Offset.Zero, size), 0f), body.darken(0.1f), light = 0.12f, grain = 0.4f, gloss = 0.1f)
+    // hinge block behind the lid
+    val hinge = rrect(Rect(L.lid.x - L.lidR * 0.35f, L.lid.y - L.lidR * 1.04f, L.lid.x + L.lidR * 0.35f, L.lid.y - L.lidR * 0.9f), u * 0.01f)
+    drawPath(hinge, Brush.verticalGradient(listOf(body.lighten(0.3f), body.darken(0.4f)), L.lid.y - L.lidR * 1.04f, L.lid.y - L.lidR * 0.9f))
+    // lid: raised spun-metal disc
+    val lid = circlePath(L.lid, L.lidR)
+    dropShadow(lid, Color.Black.copy(alpha = 0.55f), blur = u * 0.04f, dy = u * 0.025f)
+    spunMetal(L.lid, L.lidR, body)
+    drawCircle(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.7f), Color.Transparent, Color.Black.copy(alpha = 0.35f)), L.lid.y - L.lidR, L.lid.y + L.lidR), L.lidR - u * 0.004f, L.lid, style = Stroke(u * 0.008f))
+    // a second, inset ring (lid step)
+    drawCircle(Color.Black.copy(alpha = 0.18f), L.lidR * 0.9f, L.lid, style = Stroke(2f))
+    drawCircle(Color.White.copy(alpha = 0.35f), L.lidR * 0.9f + 2f, L.lid, style = Stroke(1.2f))
+    // printing on the lid
+    val ink = if (body.red < 0.5f) Color(0xFFD8DCE2) else Color(0xFF3F454E)
+    text("SPINDISC", L.lid.x, L.lid.y - L.lidR * 0.55f, u * 0.05f, ink, Faces.sansBlackItalic, Align.Center, spacing = 0.18f)
+    text("COMPACT DISC PLAYER · ESP 45s", L.lid.x, L.lid.y - L.lidR * 0.45f, u * 0.022f, ink.copy(alpha = 0.8f), Faces.sansBold, Align.Center, spacing = 0.1f)
+    text("1-BIT DAC · DIGITAL MEGA BASS", L.lid.x, L.lid.y + L.lidR * 0.52f, u * 0.022f, ink.copy(alpha = 0.8f), Faces.sansBold, Align.Center, spacing = 0.1f)
+    // window cut-out rim
+    val win = circlePath(L.window.center, L.window.width / 2 + u * 0.012f)
+    drawPath(win, Color(0xFF15181D))
+    innerShadow(win, Color.Black, blur = u * 0.015f, dy = u * 0.008f)
+    // LCD bezel
+    recess(rrect(L.lcd.inflate(u * 0.015f), u * 0.02f), Color(0xFF2A2D33), u * 0.012f)
+    // key captions
+    val labels = listOf("SKIP", "STOP", "PLAY/PAUSE", "SKIP")
+    L.keys.forEachIndexed { i, r -> text(labels[i], r.center.x, r.bottom + u * 0.03f, u * 0.022f, ink, Faces.sansBold, Align.Center, spacing = 0.1f) }
+    text("HOLD", L.hold.center.x, L.hold.bottom + u * 0.035f, u * 0.024f, ink, Faces.sansBold, Align.Center, spacing = 0.15f)
+    text("VOLUME", (L.volDn.center.x + L.volUp.center.x) / 2, L.volDn.bottom + u * 0.035f, u * 0.024f, ink, Faces.sansBold, Align.Center, spacing = 0.15f)
+    text("PLAY MODE", L.shuffle.center.x, L.shuffle.bottom + u * 0.035f, u * 0.02f, ink, Faces.sansBold, Align.Center, spacing = 0.05f)
+    text("REPEAT", L.repeat.center.x, L.repeat.bottom + u * 0.035f, u * 0.02f, ink, Faces.sansBold, Align.Center, spacing = 0.05f)
+
+}
+
+/** Disc under smoked glass, spinning at [t]. */
+fun DrawScope.drawDiscWindow(np: NowPlaying, art: ImageBitmap?, t: Float) {
+    val r = size.minDimension / 2
+    val c = center
+    clipPath(circlePath(c, r)) {
+        drawRect(Color(0xFF0C0F13))
+        // spindle tray shadow
+        drawCircle(Color.Black.copy(alpha = 0.6f), r * 0.98f, c + Offset(0f, r * 0.03f))
+        rotate(t * 280f, c) {
+            // data side rainbow sheen
+            drawCircle(
+                Brush.sweepGradient(
+                    listOf(
+                        Color(0xFFDDE2E8), Color(0xFFB6F0FF), Color(0xFFE6D9FF), Color(0xFFFFF0B5), Color(0xFFDDE2E8),
+                        Color(0xFFC6FFDA), Color(0xFFFFC7E6), Color(0xFFDDE2E8),
+                    ),
+                    c,
+                ),
+                r * 0.96f, c,
+            )
+            // the cover "burnt" into the data side: visible as a ghost within the rainbow
+            if (art != null) clipPath(circlePath(c, r * 0.96f)) { drawArtStyled(art, Rect(c, r * 0.96f), alpha = 0.22f, filter = desaturate(0.5f), blend = androidx.compose.ui.graphics.BlendMode.Multiply) }
+            for (k in 0 until 18) drawCircle(Color.Black.copy(alpha = 0.04f), r * (0.4f + k * 0.031f), c, style = Stroke(1f))
+            // printed label
+            val lr = r * 0.62f
+            clipPath(circlePath(c, lr)) {
+                drawArt(art, Rect(c, lr), np.album.ifBlank { np.title })
+                // screen-printed label: slight gloss rings
+                for (k in 1..3) drawCircle(Color.White.copy(alpha = 0.06f), lr * (0.45f + k * 0.17f), c, style = Stroke(1.5f))
+            }
+            drawCircle(Color.White.copy(alpha = 0.5f), lr, c, style = Stroke(1.5f))
+            // clear hub ring + center hole
+            drawCircle(Color(0xFFDDE3EA).copy(alpha = 0.75f), r * 0.2f, c)
+            drawCircle(Color.White.copy(alpha = 0.5f), r * 0.2f, c, style = Stroke(1.5f))
+            for (i in 0 until 3) rotate(i * 120f, c) { drawCircle(Color(0xFF9AA2AD), r * 0.03f, c + Offset(0f, -r * 0.1f)) }
+            drawCircle(Color(0xFF1A1D22), r * 0.05f, c)
         }
+        // smoked glass + fixed reflections
+        drawRect(Color(0xFF1C2836).copy(alpha = 0.32f))
+        drawArc(Color.White.copy(alpha = 0.22f), 200f, 75f, false, Offset(r * 0.12f, r * 0.12f), Size(r * 1.76f, r * 1.76f), style = Stroke(r * 0.1f))
+        drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.18f), Color.Transparent), c + Offset(-r * 0.35f, -r * 0.45f), r * 0.5f), r * 0.5f, c + Offset(-r * 0.35f, -r * 0.45f))
     }
 }
 
-@Composable
-private fun HoldSwitch(on: Boolean, onToggle: () -> Unit) {
-    val knob by animateFloatAsState(if (on) 1f else 0f, label = "hold")
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        PressButton(onToggle, Modifier.size(width = 40.dp, height = 20.dp), RoundedCornerShape(10.dp), depth = 1.dp) { _ ->
-            Box(Modifier.matchParentSize().background(if (on) Color(0xFFFF6A3D) else Color(0xFF59606B))) {
-                Box(
-                    Modifier
-                        .offset(x = 20.dp * knob + 2.dp, y = 2.dp)
-                        .size(16.dp)
-                        .clip(CircleShape)
-                        .background(Chrome),
-                )
-            }
-        }
-        Txt("HOLD", TextStyle(color = Color(0xFF4A515B), fontSize = 9.sp, fontWeight = FontWeight.Bold), Modifier.padding(top = 3.dp))
+/** Amber backlit segment LCD. */
+fun DrawScope.drawSdLcd(np: NowPlaying, pos: Long, hold: Boolean, battery: com.retrodeck.app.media.Battery) {
+    drawRect(Brush.verticalGradient(listOf(Amber.lighten(0.25f), Amber, Amber.darken(0.08f))))
+    val off = AmberInk.copy(alpha = 0.07f)
+    val h = size.height
+    if (size.width < h * 3f) return drawSdLcdCompact(np, pos, battery, off)
+    with(SevenSeg) {
+        val track = "%02d".format(np.trackSerial % 100)
+        text("TRACK", h * 0.12f, h * 0.27f, h * 0.15f, AmberInk, Faces.sansBold, spacing = 0.1f)
+        val th = min(h * 0.46f, size.width * 0.12f)
+        drawSevenSeg(track, Offset(h * 0.12f, h * 0.36f), th, AmberInk, off)
+        val tm = if (hold) "HoLd" else "%2d:%02d".format(pos / 60000, (pos / 1000) % 60)
+        val dh = min(h * 0.62f, size.width * 0.15f)
+        val tw = SevenSeg.width(tm, dh)
+        drawSevenSeg(tm, Offset(size.width - tw - h * 0.2f, h * 0.2f), dh, AmberInk, off)
+    }
+    // icons
+    text(if (np.isPlaying) "▶" else "❚❚", size.width * 0.32f, h * 0.55f, h * 0.24f, AmberInk, Faces.sansBlack)
+    text("ESP", size.width * 0.32f, h * 0.84f, h * 0.17f, AmberInk.copy(alpha = if (np.isPlaying) 1f else 0.15f), Faces.sansBlack)
+    text("SHUF", size.width * 0.42f, h * 0.84f, h * 0.17f, AmberInk.copy(alpha = if (np.shuffle) 1f else 0.12f), Faces.sansBlack)
+    val rpt = if (np.repeat == com.retrodeck.app.media.Repeat.One) "RPT 1" else "RPT"
+    text(rpt, size.width * 0.535f, h * 0.84f, h * 0.17f, AmberInk.copy(alpha = if (np.repeat != com.retrodeck.app.media.Repeat.Off) 1f else 0.12f), Faces.sansBlack)
+    // segment battery gauge: 4 bars from the phone's real level, plus the exact percentage
+    val bx = size.width * 0.32f
+    drawRect(AmberInk, Offset(bx, h * 0.1f), Size(h * 0.36f, h * 0.16f), style = Stroke(1.5f))
+    drawRect(AmberInk, Offset(bx + h * 0.36f, h * 0.14f), Size(h * 0.03f, h * 0.08f))
+    val bars = ((battery.percent + 24) / 25).coerceIn(0, 4)
+    for (i in 0 until 4) drawRect(AmberInk.copy(alpha = if (i < bars) 1f else 0.1f), Offset(bx + h * (0.03f + i * 0.08f), h * 0.13f), Size(h * 0.06f, h * 0.1f))
+    text("${battery.percent}%", bx + h * 0.45f, h * 0.25f, h * 0.15f, AmberInk, Faces.sansBlack)
+    // backlight bloom + glass
+    drawRect(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.18f), Color.Transparent), Offset(size.width * 0.5f, h * 0.2f), size.width * 0.6f))
+    glow(Offset(size.width / 2, h / 2), size.width * 0.01f, Amber)
+}
+
+/** Narrow version of the LCD for the widget: track + battery on top, big time below. */
+private fun DrawScope.drawSdLcdCompact(np: NowPlaying, pos: Long, battery: com.retrodeck.app.media.Battery, off: Color) {
+    val h = size.height
+    val ts = min(h * 0.2f, size.width * 0.1f)
+    text((if (np.isPlaying) "▶ " else "❚❚ ") + "%02d".format(np.trackSerial % 100), size.width * 0.06f, h * 0.3f, ts, AmberInk, Faces.sansBlack)
+    text("${battery.percent}%", size.width * 0.94f, h * 0.3f, ts * 0.9f, AmberInk, Faces.sansBlack, Align.Right)
+    with(SevenSeg) {
+        val tm = "%2d:%02d".format(pos / 60000, (pos / 1000) % 60)
+        val dh = min(h * 0.52f, size.width * 0.2f)
+        val tw = SevenSeg.width(tm, dh)
+        drawSevenSeg(tm, Offset((size.width - tw) / 2, h * 0.4f), dh, AmberInk, off)
+    }
+}
+
+// ------------------------------------------------------------------ widget
+
+/** Lid diameter and center on the widget (shared by layout, painter and animation region). */
+private fun sdWidgetLid(w: Float, h: Float): Pair<Offset, Float> {
+    val d = min(h * 0.86f, w * 0.48f)
+    return Offset(h * 0.07f + d / 2, h / 2) to d
+}
+
+private fun sdWidgetGeo(w: Float, h: Float): WidgetGeometry {
+    val (lid, d) = sdWidgetLid(w, h)
+    val px = lid.x + d / 2 + h * 0.1f
+    val pw = w - px - h * 0.08f
+    val lcd = Rect(px, h * 0.1f, px + pw, h * 0.1f + h * 0.38f)
+    val kr = min(pw / 6.2f, h * 0.16f).coerceAtLeast(4f)
+    val ky = h * 0.74f
+    return WidgetGeometry(lcd, List(3) { i -> Rect(Offset(px + pw * (0.17f + i * 0.33f), ky), kr * if (i == 1) 1.2f else 1f) })
+}
+
+private fun DrawScope.drawSdWidget(f: WidgetFrame) {
+    val body = SdVariants.pick(f.variant, f.custom)
+    plastic(rrect(Rect(Offset.Zero, size), size.height * 0.18f), body.darken(0.1f), light = 0.14f, grain = 0.4f)
+    val (lid, d) = sdWidgetLid(size.width, size.height)
+    dropShadow(circlePath(lid, d / 2), blur = 6f, dy = 3f)
+    spunMetal(lid, d / 2, body)
+    val wr = d * 0.33f
+    translate(lid.x - wr, lid.y - wr) { drawIntoLcd(Size(wr * 2, wr * 2)) { drawDiscWindow(f.np, f.np.art?.asImageBitmap(), f.t) } }
+    val l = f.geo.screen
+    recess(rrect(l.inflate(4f), 6f), Color(0xFF2A2D33), 4f)
+    translate(l.left, l.top) { drawIntoLcd(l.size) { drawSdLcd(f.np, f.np.livePosition(), false, f.battery) } }
+    val glyphs = listOf("⏮", if (f.np.isPlaying) "❚❚" else "▶", "⏭")
+    f.geo.buttons.forEachIndexed { i, b ->
+        val r = b.width / 2 / 1.16f
+        domeButton(b.center, r, if (i == 1) Color(0xFF2B8FD6) else body.darken(0.12f), false, gloss = 0.35f)
+        text(glyphs[i], b.center.x, b.center.y + r * 0.22f, r * 0.62f, if (i == 1) Color.White else Color(0xFF2A2E35), Faces.sansBold, Align.Center)
     }
 }
