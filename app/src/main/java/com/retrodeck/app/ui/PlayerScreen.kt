@@ -242,9 +242,10 @@ private fun AudioPrompt(onAllow: () -> Unit, onSkip: () -> Unit) = Card {
     SecondaryButton("Not now", onSkip)
 }
 
-/** First visit to a skin: what its controls do, with a pulsing ring around the theme-menu control. */
+/** First visit to a skin: what its controls do, styled like the device, with a ring around its theme-menu control. */
 @Composable
 private fun TipsOverlay(skin: Skin, anchor: Rect?, onDone: () -> Unit) {
+    val st = skin.tipStyle
     val pulse by rememberInfiniteTransition(label = "pulse").animateFloat(0f, 1f, infiniteRepeatable(tween(1100), RepeatMode.Restart), label = "p")
     val density = LocalDensity.current
     BoxWithConstraints(
@@ -257,30 +258,42 @@ private fun TipsOverlay(skin: Skin, anchor: Rect?, onDone: () -> Unit) {
                 anchor?.let { a ->
                     val r = maxOf(a.width, a.height) * 0.75f + 10f
                     drawCircle(Color.Black, r, a.center, blendMode = BlendMode.Clear) // spotlight
-                    drawCircle(Color(0xFFFF5A36), r + 6f, a.center, style = Stroke(4f))
-                    drawCircle(Color(0xFFFF5A36).copy(alpha = 1f - pulse), r + 6f + pulse * 40f, a.center, style = Stroke(3f))
+                    drawCircle(st.accent, r + 6f, a.center, style = Stroke(4f))
+                    drawCircle(st.accent.copy(alpha = 1f - pulse), r + 6f + pulse * 40f, a.center, style = Stroke(3f))
                 }
             },
     ) {
         val anchorInTop = anchor != null && with(density) { anchor.center.y.toDp() } < maxHeight / 2
+        val shape = RoundedCornerShape(st.radius)
         Column(
             Modifier
                 .align(if (anchorInTop) Alignment.BottomCenter else Alignment.TopCenter)
                 .safeDrawingPadding()
                 .padding(20.dp)
                 .widthIn(max = 440.dp)
-                .clip(RoundedCornerShape(22.dp))
-                .background(Color(0xFF1C1D22))
+                .clip(shape)
+                .background(st.card)
+                .border(st.borderWidth, st.border, shape)
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Txt(skin.name, TextStyle(color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black))
-            skin.tips.forEach { t -> Txt("•  $t", TextStyle(color = Color(0xFFCFD2DA), fontSize = 14.sp, lineHeight = 20.sp), maxLines = 4) }
+            Txt(st.title.ifBlank { skin.name }, TextStyle(color = st.titleInk, fontSize = st.titleSize.sp, fontWeight = FontWeight.Black, fontFamily = st.titleFont), maxLines = 2)
+            if (st.title.isNotBlank()) Txt(skin.name.uppercase(), TextStyle(color = st.ink.copy(alpha = 0.65f), fontSize = 11.sp, fontWeight = FontWeight.Bold, fontFamily = st.font, letterSpacing = 2.sp))
+            skin.tips.forEach { t ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Txt(st.bullet, TextStyle(color = st.accent, fontSize = 14.sp, fontFamily = st.font, fontWeight = FontWeight.Bold))
+                    Txt(t, TextStyle(color = st.ink, fontSize = 14.sp, lineHeight = 20.sp, fontFamily = st.font), maxLines = 4)
+                }
+            }
             if (anchor != null) {
-                Txt("The ringed control opens the theme menu: devices, colors and your home-screen widget.", TextStyle(color = Color(0xFFFF8A6A), fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold), maxLines = 3)
+                Txt("The ringed control opens the theme menu: devices, colors and your home-screen widget.",
+                    TextStyle(color = st.ink, fontSize = 13.sp, lineHeight = 19.sp, fontWeight = FontWeight.Bold, fontFamily = st.font), maxLines = 3)
             }
             Spacer(Modifier.height(4.dp))
-            PrimaryButton("Got it", onDone)
+            Box(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(st.radius.coerceAtMost(14.dp))).background(st.buttonBg).clickable(onClick = onDone).padding(vertical = 13.dp),
+                contentAlignment = Alignment.Center,
+            ) { Txt(st.button, TextStyle(color = st.buttonInk, fontSize = 16.sp, fontWeight = FontWeight.Black, fontFamily = st.font)) }
         }
     }
 }
