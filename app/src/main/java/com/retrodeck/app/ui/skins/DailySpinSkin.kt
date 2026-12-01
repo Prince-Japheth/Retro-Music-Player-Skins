@@ -432,10 +432,13 @@ private fun DrawScope.drawDsWidget(f: WidgetFrame) {
         drawRect(Ink, photo.topLeft, photo.size, style = Stroke(1.5f))
     } else drawHalftone(np.art?.let { ArtCache.luminanceGrid(it, 30, 30) } ?: pixelRecord(30, np.title), 30, photo)
     val tc = Rect(photo.right + u * 0.04f, photo.top, s.right, s.bottom)
+    // One-line headline so the lyrics always get room: drop "(feat. …)" (the byline names everyone),
+    // shrink to fit, and ellipsize anything still too long.
+    val t = if (np.hasTrack) np.title.replace(Regex("\\s*[\\(\\[](feat\\.?|ft\\.?|featuring|with)\\s[^)\\]]*[\\)\\]]", RegexOption.IGNORE_CASE), "").uppercase() else "PRESSES IDLE"
     var hs = u * 0.085f
-    val t = if (np.hasTrack) np.title.uppercase() else "PRESSES IDLE"
-    while (hs > u * 0.05f && wrap(t, tc.width, hs, Faces.serifBold).size > 2) hs *= 0.9f
-    var y = paragraph(t, tc, hs, Faces.serifBold, lead = 1.0f)
+    while (hs > u * 0.058f && measureText(t, hs, Faces.serifBold) > tc.width) hs *= 0.94f
+    text(t, tc.left, tc.top + hs, hs, Ink, Faces.serifBold, maxWidth = tc.width)
+    var y = tc.top + hs * 1.12f + u * 0.045f // room for the byline's ascenders
     text(if (np.hasTrack) "By ${np.artist}" else "Play a song on Spotify", tc.left, y + u * 0.02f, u * 0.05f, Ink, Faces.serifItalic, maxWidth = tc.width)
     y += u * 0.06f
     rule(tc.left, tc.right, y, 1f)

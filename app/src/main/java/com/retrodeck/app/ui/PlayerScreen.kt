@@ -45,6 +45,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import kotlinx.coroutines.delay
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -159,10 +162,13 @@ fun PlayerScreen(
             onAllow = { SkinPrefs.setFlag("asked_audio", true); onRequestAudio() },
             onSkip = { SkinPrefs.setFlag("asked_audio", true) },
         )
-        "tips_${skin.id}" !in flags && skin.tips.isNotEmpty() -> {
-            val v = variants[skin.id] ?: 0
-            val body = resolveBodyColor(v, customs[skin.id], np.art) ?: skin.variants[v.mod(skin.variants.size)].swatch
-            TipsOverlay(skin, body, menuAnchor, artAnchor.takeIf { np.art != null }) { SkinPrefs.setFlag("tips_${skin.id}", true) }
+        "tips_${skin.id}" !in flags -> {
+            // Small one-at-a-time hints instead of the big tips card (TipsOverlay, switched off for now).
+            val steps = listOfNotNull(
+                menuAnchor?.let { it to "Themes, colors & your home-screen widget live here." },
+                artAnchor?.takeIf { np.art != null }?.let { it to "Tap the cover to switch between this look and the original art." },
+            )
+            if (steps.isNotEmpty()) CoachMarks(skin.id, steps) { SkinPrefs.setFlag("tips_${skin.id}", true) }
         }
     }
 
@@ -181,6 +187,7 @@ fun PlayerScreen(
             onAddWidget = onAddWidget,
             onGrantAccess = onGrantAccess,
             onShowTips = { SkinPrefs.setFlag("tips_$skinId", false); pickerOpen = false },
+            onShare = { shareApp(context) },
         )
     }
 }
@@ -256,7 +263,57 @@ private fun AudioPrompt(onAllow: () -> Unit, onSkip: () -> Unit) = Card {
 }
 
 /**
- * First visit to a skin: its tips, drawn as a real piece of the device (its plastic, screen and button),
+ * First-visit hints: one small bubble at a time next to the thing it explains, with a single pulsing
+ * ring. No backdrop, nothing else covered; tap the bubble (or wait) to move on.
+ */
+@Composable
+private fun CoachMarks(key: String, steps: List<Pair<Rect, String>>, onDone: () -> Unit) {
+    var i by remember(key) { mutableIntStateOf(0) }
+    val step = i.coerceAtMost(steps.lastIndex)
+    val (target, msg) = steps[step]
+    val last = step == steps.lastIndex
+    val advance = { if (last) onDone() else i = step + 1 }
+    LaunchedEffect(key, step) { delay(7_000); advance() }
+    val pulse by rememberInfiniteTransition(label = "pulse").animateFloat(0f, 1f, infiniteRepeatable(tween(1200), RepeatMode.Restart), label = "p")
+    val ring = Color(0xFFFFB13B)
+    val density = LocalDensity.current
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        Canvas(Modifier.fillMaxSize()) {
+            val r = maxOf(target.width, target.height) * 0.6f + 10f
+            drawCircle(ring, r, target.center, style = Stroke(4f))
+            drawCircle(ring.copy(alpha = 1f - pulse), r + pulse * 30f, target.center, style = Stroke(3f))
+        }
+        val bubbleW = minOf(maxWidth - 32.dp, 280.dp)
+        val estH = 86.dp
+        val r = with(density) { (maxOf(target.width, target.height) * 0.6f + 22f).toDp() }
+        val cx = with(density) { target.center.x.toDp() }
+        val cy = with(density) { target.center.y.toDp() }
+        val below = cy + r + estH < maxHeight - 16.dp
+        val x = (cx - bubbleW / 2).coerceIn(16.dp, maxWidth - bubbleW - 16.dp)
+        val y = if (below) cy + r + 8.dp else cy - r - estH - 8.dp
+        Column(
+            Modifier
+                .offset { androidx.compose.ui.unit.IntOffset(x.roundToPx(), y.roundToPx()) }
+                .width(bubbleW)
+                .clip(RoundedCornerShape(16.dp))
+                .background(Color(0xF01C1D22))
+                .border(1.dp, ring.copy(alpha = 0.6f), RoundedCornerShape(16.dp))
+                .clickable { advance() }
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Txt(msg, TextStyle(color = Color.White, fontSize = 14.sp, lineHeight = 19.sp), maxLines = 3)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                if (steps.size > 1) Txt("${step + 1} / ${steps.size}", TextStyle(color = Color(0xFF8E93A0), fontSize = 12.sp))
+                Spacer(Modifier.weight(1f))
+                Txt(if (last) "Got it" else "Next", TextStyle(color = ring, fontSize = 14.sp, fontWeight = FontWeight.Bold))
+            }
+        }
+    }
+}
+
+/**
+ * (Switched off for now — replaced by [CoachMarks].) First visit to a skin: its tips, drawn as a real piece of the device (its plastic, screen and button),
  * with spotlights on the theme-menu control and on the tappable album art.
  */
 @Composable
@@ -331,6 +388,7 @@ private fun SkinPicker(
     onAddWidget: (() -> Unit)?,
     onGrantAccess: () -> Unit,
     onShowTips: () -> Unit,
+    onShare: () -> Unit,
 ) {
     var editing by remember { mutableStateOf<String?>(null) }
     val artImg = remember(art) { art?.asImageBitmap() }
@@ -357,6 +415,7 @@ private fun SkinPicker(
                 if (!accessGranted) Chip("Connect music", highlight = true, onClick = onGrantAccess)
                 if (onAddWidget != null) Chip("+ Home widget", onClick = onAddWidget)
                 Chip("? Tips", onClick = onShowTips)
+                Chip("Share", onClick = onShare)
             }
             // open with the current device in view (it may be at the bottom of the list)
             val grid = rememberLazyGridState()
@@ -514,4 +573,15 @@ private fun GradientBar(label: String, fraction: Float, brush: Brush, onChange: 
                 },
         )
     }
+}
+
+/** Shares RetroDeck's Play Store link through the phone's share sheet (WhatsApp, Messages, etc.). */
+private fun shareApp(context: android.content.Context) {
+    val link = "https://play.google.com/store/apps/details?id=${context.packageName}"
+    val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(android.content.Intent.EXTRA_SUBJECT, "RetroDeck")
+        putExtra(android.content.Intent.EXTRA_TEXT, "Turn your phone into a retro music player — click wheels, cassettes, Game-style handhelds and more, for whatever you're playing on Spotify. Get RetroDeck: $link")
+    }
+    context.startActivity(android.content.Intent.createChooser(send, "Share RetroDeck").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
 }
