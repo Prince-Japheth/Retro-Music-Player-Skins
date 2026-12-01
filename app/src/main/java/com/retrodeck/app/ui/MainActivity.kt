@@ -120,6 +120,7 @@ class MainActivity : ComponentActivity() {
     private fun handleExtras(intent: Intent?) {
         intent ?: return
         intent.getStringExtra(EXTRA_SKIN)?.let { SkinPrefs.select(it) }
+        if (intent.getBooleanExtra(EXTRA_TIPS, false)) SkinPrefs.setFlag("tips_" + SkinPrefs.skinId.value, false)
         if (intent.hasExtra(EXTRA_VARIANT)) SkinPrefs.selectVariant(SkinPrefs.skinId.value, intent.getIntExtra(EXTRA_VARIANT, 0))
     }
 
@@ -127,5 +128,7 @@ class MainActivity : ComponentActivity() {
         /** Testing helpers: `adb shell am start -n ... --es skin walktape --ei variant 1` */
         const val EXTRA_SKIN = "skin"
         const val EXTRA_VARIANT = "variant"
+        /** Replays the current skin's first-visit tips (`--ez tips true`). */
+        const val EXTRA_TIPS = "tips"
     }
 }
