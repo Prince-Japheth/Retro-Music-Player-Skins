@@ -168,6 +168,7 @@ fun PlayerScreen(
             onDismiss = { pickerOpen = false },
             onAddWidget = onAddWidget,
             onGrantAccess = onGrantAccess,
+            onShowTips = { SkinPrefs.setFlag("tips_$skinId", false); pickerOpen = false },
         )
     }
 }
@@ -312,6 +313,7 @@ private fun SkinPicker(
     onDismiss: () -> Unit,
     onAddWidget: (() -> Unit)?,
     onGrantAccess: () -> Unit,
+    onShowTips: () -> Unit,
 ) {
     var editing by remember { mutableStateOf<String?>(null) }
     val artImg = remember(art) { art?.asImageBitmap() }
@@ -337,6 +339,7 @@ private fun SkinPicker(
             Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!accessGranted) Chip("Connect music", highlight = true, onClick = onGrantAccess)
                 if (onAddWidget != null) Chip("+ Home widget", onClick = onAddWidget)
+                Chip("? Tips", onClick = onShowTips)
             }
             // open with the current device in view (it may be at the bottom of the list)
             val grid = rememberLazyGridState()
