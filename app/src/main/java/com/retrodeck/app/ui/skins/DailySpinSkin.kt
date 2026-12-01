@@ -116,6 +116,8 @@ private fun DailySpinDevice(env: SkinEnv) {
     val thisSong = lyrics.key == com.retrodeck.app.media.LyricsRepository.keyOf(np.title, np.artist)
     val noWords = thisSong && (lyrics.status == com.retrodeck.app.media.LyricsRepository.Status.Missing || lyrics.status == com.retrodeck.app.media.LyricsRepository.Status.Instrumental)
     val printLyrics = lyricsMode && !noWords
+    val lyricsLoading = printLyrics && (!thisSong || lyrics.status == com.retrodeck.app.media.LyricsRepository.Status.Loading || lyrics.status == com.retrodeck.app.media.LyricsRepository.Status.Idle)
+    val time = rememberFrameTime()
     val note = when {
         !lyricsMode || !noWords -> ""
         lyrics.status == com.retrodeck.app.media.LyricsRepository.Status.Instrumental -> "[EDITOR'S NOTE: This one has no words, so the presses ran the news instead.] "
@@ -125,7 +127,7 @@ private fun DailySpinDevice(env: SkinEnv) {
         val L = remember(w, h, env.form, safeTop, safeBottom) { dsLayout(this, env.form) }
         Canvas(Modifier.at(Rect(0f, 0f, w, h))) { drawFrontPage(L, np, paper, grid, date, edition, printLyrics, if (env.rawArt) rawImg else null, geo, note) }
         // lyrics live on their own layer so only they redraw as the song moves
-        if (printLyrics && np.hasTrack) Canvas(Modifier.at(Rect(0f, 0f, w, h))) { drawLyrics(geo, lyrics, np, pos, L.u) }
+        if (printLyrics && np.hasTrack) Canvas(Modifier.at(Rect(0f, 0f, w, h))) { drawLyrics(geo, lyrics, np, pos, L.u, if (lyricsLoading) time.value else 0L) }
         ArtTapZone(env) { geo.photo }
         Canvas(Modifier.at(L.progress)) { drawReadingTime(np, pos) }
         val labels = listOf("PREVIOUS\nEDITION", if (np.isPlaying) "STOP THE\nPRESSES!" else "START THE\nPRESSES!", "NEXT\nEDITION")
@@ -207,6 +209,29 @@ private fun DrawScope.flowJustified(s: String, top: Float, bottom: Float, size: 
             cx += measureText(word, size, Faces.serif) + gap
         }
         y += size * lead
+    }
+}
+
+/**
+ * Loading placeholder for lyrics: rows of soft ink bars shaped like verse lines (with stanza gaps).
+ * [t] (seconds) drives a gentle shimmer on the page; the widget passes 0 for a still frame.
+ */
+private fun DrawScope.lyricSkeleton(top: Float, bottom: Float, size: Float, lead: Float, t: Float, lineBox: (Float) -> Pair<Float, Float>) {
+    val widths = floatArrayOf(0.86f, 0.64f, 0.78f, 0.52f, 0f, 0.9f, 0.7f, 0.82f, 0.58f, 0f)
+    var y = top + size * 0.25f
+    var k = 0
+    while (y + size <= bottom) {
+        val wf = widths[k % widths.size]
+        if (wf == 0f) { y += size * 0.6f; k++; continue }
+        val (x, w) = lineBox(y)
+        val shimmer = if (t > 0f) 0.5f + 0.5f * kotlin.math.sin(t * 3.2f - k * 0.45f) else 0.5f
+        drawRoundRect(
+            Ink.copy(alpha = 0.07f + 0.07f * shimmer),
+            Offset(x, y + size * 0.15f), Size(w * wf, size * 0.72f),
+            androidx.compose.ui.geometry.CornerRadius(size * 0.36f),
+        )
+        y += size * lead
+        k++
     }
 }
 
@@ -316,14 +341,18 @@ private fun DrawScope.drawFrontPage(
 }
 
 /** Lyrics typeset like a poem in the paper; the line being sung gets a highlighter stroke (synced lyrics). */
-private fun DrawScope.drawLyrics(geo: PageGeometry, ly: com.retrodeck.app.media.LyricsRepository.State, np: NowPlaying, pos: Long, u: Float) {
+private fun DrawScope.drawLyrics(geo: PageGeometry, ly: com.retrodeck.app.media.LyricsRepository.State, np: NowPlaying, pos: Long, u: Float, timeMs: Long = 0L) {
     if (geo.bottom <= geo.top) return
     val size = u * 0.03f
     val lead = 1.36f
     fun box(top: Float): Pair<Float, Float> = if (geo.landscape || top < geo.wrapUnder) geo.textCol.left to geo.textCol.width else geo.page.left to geo.page.width
+    // still fetching (or the lyrics on hand belong to the previous song): placeholder lines, no fallback
+    val ours = ly.key == com.retrodeck.app.media.LyricsRepository.keyOf(np.title, np.artist)
+    if (!ours || ly.status == com.retrodeck.app.media.LyricsRepository.Status.Loading || ly.status == com.retrodeck.app.media.LyricsRepository.Status.Idle) {
+        lyricSkeleton(geo.top, geo.bottom, size, lead, timeMs / 1000f) { box(it) }
+        return
+    }
     val note = when (ly.status) {
-        com.retrodeck.app.media.LyricsRepository.Status.Loading, com.retrodeck.app.media.LyricsRepository.Status.Idle ->
-            "OUR CORRESPONDENTS are transcribing the words as fast as they can. Please hold the line."
         com.retrodeck.app.media.LyricsRepository.Status.Instrumental ->
             "NO WORDS. This one is purely instrumental. Our staff poet has been sent home early and is, reportedly, thrilled."
         com.retrodeck.app.media.LyricsRepository.Status.Missing ->
@@ -432,13 +461,14 @@ private fun DrawScope.drawDsWidget(f: WidgetFrame) {
         drawRect(Ink, photo.topLeft, photo.size, style = Stroke(1.5f))
     } else drawHalftone(np.art?.let { ArtCache.luminanceGrid(it, 30, 30) } ?: pixelRecord(30, np.title), 30, photo)
     val tc = Rect(photo.right + u * 0.04f, photo.top, s.right, s.bottom)
-    // One-line headline so the lyrics always get room: drop "(feat. …)" (the byline names everyone),
-    // shrink to fit, and ellipsize anything still too long.
+    // Headline: drop "(feat. …)" (the byline names everyone) and shrink to fit one line; if it still
+    // doesn't fit, wrap onto more lines. Never cut off.
     val t = if (np.hasTrack) np.title.replace(Regex("\\s*[\\(\\[](feat\\.?|ft\\.?|featuring|with)\\s[^)\\]]*[\\)\\]]", RegexOption.IGNORE_CASE), "").uppercase() else "PRESSES IDLE"
     var hs = u * 0.085f
-    while (hs > u * 0.058f && measureText(t, hs, Faces.serifBold) > tc.width) hs *= 0.94f
-    text(t, tc.left, tc.top + hs, hs, Ink, Faces.serifBold, maxWidth = tc.width)
-    var y = tc.top + hs * 1.12f + u * 0.045f // room for the byline's ascenders
+    while (hs > u * 0.052f && measureText(t, hs, Faces.serifBold) > tc.width) hs *= 0.94f
+    val headLines = wrap(t, tc.width, hs, Faces.serifBold)
+    headLines.forEachIndexed { k, l -> text(l, tc.left, tc.top + hs + k * hs * 1.02f, hs, Ink, Faces.serifBold) }
+    var y = tc.top + hs * (1.12f + (headLines.size - 1) * 1.02f) + u * 0.045f // room for the byline's ascenders
     text(if (np.hasTrack) "By ${np.artist}" else "Play a song on Spotify", tc.left, y + u * 0.02f, u * 0.05f, Ink, Faces.serifItalic, maxWidth = tc.width)
     y += u * 0.06f
     rule(tc.left, tc.right, y, 1f)
@@ -447,24 +477,33 @@ private fun DrawScope.drawDsWidget(f: WidgetFrame) {
     if (np.hasTrack) {
         val ly = com.retrodeck.app.media.LyricsRepository.state.value
         val ls = u * 0.048f
-        if (ly.key == com.retrodeck.app.media.LyricsRepository.keyOf(np.title, np.artist) && ly.lines.isNotEmpty()) {
-            val lines = ly.lines
-            val cur = ly.currentIndex(np.livePosition() + 300, np.durationMs)
-            var i = cur
-            var ly2 = y + ls
-            while (i < lines.size && ly2 <= tc.bottom) {
-                val line = lines[i]
-                if (line.isBlank()) { i++; continue }
-                if (i == cur && ly.synced.isNotEmpty()) {
-                    val tw = min(measureText(line, ls, Faces.serifBold), tc.width)
-                    drawRect(Color(0xFFFFE45C).copy(alpha = 0.75f), Offset(tc.left - 2f, ly2 - ls * 0.85f), Size(tw + 4f, ls * 1.15f))
-                    text(line, tc.left, ly2, ls, Ink, Faces.serifBold, maxWidth = tc.width)
-                } else text(line, tc.left, ly2, ls, Ink, Faces.serif, maxWidth = tc.width)
-                ly2 += ls * 1.3f
-                i++
+        val ours = ly.key == com.retrodeck.app.media.LyricsRepository.keyOf(np.title, np.artist)
+        when {
+            ours && ly.lines.isNotEmpty() -> {
+                // full lyric lines, wrapped (never cut off); the line being sung is highlighted
+                val lines = ly.lines
+                val cur = ly.currentIndex(np.livePosition() + 300, np.durationMs)
+                val indent = ls * 0.9f
+                var i = cur
+                var ly2 = y + ls
+                while (i < lines.size && ly2 <= tc.bottom) {
+                    val line = lines[i]
+                    if (line.isBlank()) { i++; continue }
+                    val hi = i == cur && ly.synced.isNotEmpty()
+                    val face = if (hi) Faces.serifBold else Faces.serif
+                    val parts = wrap(line, tc.width - indent, ls, face)
+                    for ((k, part) in parts.withIndex()) {
+                        if (ly2 > tc.bottom) break
+                        val x = tc.left + if (k > 0) indent else 0f
+                        if (hi) drawRect(Color(0xFFFFE45C).copy(alpha = 0.75f), Offset(x - 2f, ly2 - ls * 0.85f), Size(measureText(part, ls, face) + 4f, ls * 1.15f))
+                        text(part, x, ly2, ls, Ink, face)
+                        ly2 += ls * 1.28f
+                    }
+                    i++
+                }
             }
-        } else {
-            flowJustified(NewsDesk.edition(np).body, y, tc.bottom, ls * 0.92f, 1.25f) { tc.left to tc.width }
+            !ours || ly.status == com.retrodeck.app.media.LyricsRepository.Status.Loading || ly.status == com.retrodeck.app.media.LyricsRepository.Status.Idle -> lyricSkeleton(y, tc.bottom, ls, 1.28f, 0f) { tc.left to tc.width }
+            else -> flowJustified(NewsDesk.edition(np).body, y, tc.bottom, ls * 0.92f, 1.25f) { tc.left to tc.width }
         }
     }
     // reading time = song progress
