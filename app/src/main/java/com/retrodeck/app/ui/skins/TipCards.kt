@@ -60,7 +60,7 @@ class PixelTipText(val ink: Color, val titleInk: Color, val ghost: Color? = null
 /** Printed/engraved type. */
 class TypeTipText(val face: Typeface, val titleFace: Typeface, val ink: Color, val titleInk: Color, val scale: Float = 0.043f, val titleScale: Float = 1.75f) : TipText
 
-private class TipLine(val text: String, val x: Float, val y: Float, val size: Float, val title: Boolean, val accent: Boolean)
+private class TipLine(val text: String, val x: Float, val y: Float, val size: Float, val title: Boolean, val accent: Boolean, val spaced: Boolean = false)
 
 class TipLayout internal constructor(val width: Float, val height: Float, val content: Rect, val button: Rect, internal val lines: List<Any>)
 
@@ -104,7 +104,7 @@ fun layoutTips(look: TipLook, skinName: String, tips: List<String>, note: String
                 return out
             }
             wrap(look.title, cw, ts, t.titleFace).forEach { lines += TipLine(it, pad, y + ts, ts, true, false); y += ts * 1.15f }
-            lines += TipLine(skinName.uppercase(), pad, y + size * 0.9f, size * 0.75f, false, true); y += size * 1.6f
+            lines += TipLine(skinName.uppercase(), pad, y + size * 0.9f, size * 0.75f, false, true, spaced = true); y += size * 1.6f
             val indent = size * 1.2f
             tips.forEach { tip ->
                 wrap(tip, cw - indent, size, t.face).forEachIndexed { i, l ->
@@ -140,7 +140,7 @@ fun DrawScope.drawTips(look: TipLook, layout: TipLayout, body: Color) {
         is TypeTipText -> lines.forEach { l ->
             val face = if (l.title) t.titleFace else if (l.accent && l.text != "•") Faces.sansBold else t.face
             val ink = when { l.title -> t.titleInk; l.accent -> look.accent; else -> t.ink }
-            text(l.text, l.x, l.y, l.size, ink, face, spacing = if (l.accent && l.text != "•") 0.12f else 0f)
+            text(l.text, l.x, l.y, l.size, ink, face, spacing = if (l.spaced) 0.12f else 0f)
         }
     }
     look.overlay?.invoke(this, layout.content)
