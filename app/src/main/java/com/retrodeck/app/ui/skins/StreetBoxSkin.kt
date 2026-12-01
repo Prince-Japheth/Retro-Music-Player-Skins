@@ -119,6 +119,7 @@ val StreetBoxSkin = Skin(
         WidgetAnim({ g, _, _ -> val d = g.screen; Rect(d.left, d.top + d.height * 0.3f, d.right, d.bottom) }, frames = 6, dt = 0.085f),
         WidgetAnim({ g, _, _ -> val d = g.screen; Rect(d.left, d.top, d.right, d.top + d.height * 0.3f) }, frames = 24, dt = 0f),
     ),
+    tipStyle = TipStyle.StreetBox,
     tips = listOf(
         "Top keys: REW, PLAY, F.FWD, STOP and volume.",
         "SHUFFLE and REPEAT light up when on; SKINS opens the theme menu.",
@@ -239,11 +240,30 @@ fun DrawScope.drawVfd(np: NowPlaying, pos: Long, clock: MusicClock?, timeMs: Lon
             drawPixelText(title, Offset(size.width * 0.02f - off, px * 1.2f), px, Vfd)
             if (off > 0f) drawPixelText(title, Offset(size.width * 0.02f - off + tw + size.width * 0.3f, px * 1.2f), px, Vfd)
         }
+        // status row: state on the left, play modes in the middle, time on the right.
+        // Narrow displays (the widget) use short labels so the three never collide.
         val t = "%d:%02d".format(pos / 60000, (pos / 1000) % 60)
-        drawPixelText(t, Offset(size.width - PixelFont.width(t, px * 0.7f) - size.width * 0.02f, size.height - px * 6.5f), px * 0.7f, Vfd)
-        drawPixelText(if (np.isPlaying) "TAPE >" else "TAPE ||", Offset(size.width * 0.02f, size.height - px * 6.5f), px * 0.7f, Vfd)
-        val modes = listOfNotNull(if (np.shuffle) "SHUF" else null, when (np.repeat) { com.retrodeck.app.media.Repeat.One -> "RPT1"; com.retrodeck.app.media.Repeat.All -> "RPT"; else -> null }).joinToString(" ")
-        if (modes.isNotEmpty()) drawPixelText(modes, Offset(size.width / 2 - PixelFont.width(modes, px * 0.7f) / 2, size.height - px * 6.5f), px * 0.7f, Color(0xFFFFB13B))
+        val narrow = size.width < size.height * 3.2f
+        val sp = px * 0.7f
+        val y = size.height - px * 6.5f
+        val state = if (narrow) (if (np.isPlaying) ">" else "||") else (if (np.isPlaying) "TAPE >" else "TAPE ||")
+        val modes = listOfNotNull(
+            if (np.shuffle) (if (narrow) "S" else "SHUF") else null,
+            when (np.repeat) { com.retrodeck.app.media.Repeat.One -> if (narrow) "R1" else "RPT1"; com.retrodeck.app.media.Repeat.All -> if (narrow) "R" else "RPT"; else -> null },
+        ).joinToString(" ")
+        val left = size.width * 0.02f
+        val right = size.width * 0.98f
+        val tW = PixelFont.width(t, sp)
+        val sW = PixelFont.width(state, sp)
+        drawPixelText(state, Offset(left, y), sp, Vfd)
+        drawPixelText(t, Offset(right - tW, y), sp, Vfd)
+        if (modes.isNotEmpty()) {
+            val mW = PixelFont.width(modes, sp)
+            // centered in the free space between the state and the time
+            val free0 = left + sW + sp * 3
+            val free1 = right - tW - sp * 3
+            if (free1 - free0 >= mW) drawPixelText(modes, Offset((free0 + free1) / 2 - mW / 2, y), sp, Color(0xFFFFB13B))
+        }
     }
     // analyzer
     val bands = 16

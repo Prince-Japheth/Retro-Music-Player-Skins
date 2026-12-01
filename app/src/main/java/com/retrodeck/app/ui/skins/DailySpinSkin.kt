@@ -89,6 +89,7 @@ val DailySpinSkin = Skin(
     device = { env -> DailySpinDevice(env) },
     widgetLayout = { w, h -> dsWidgetGeo(w, h) },
     widget = { f -> drawDsWidget(f) },
+    tipStyle = TipStyle.DailySpin,
     tips = listOf(
         "Every song gets its own (ridiculous) front page.",
         "PREVIOUS / NEXT EDITION skip songs; STOP THE PRESSES plays and pauses.",
@@ -110,11 +111,21 @@ private fun DailySpinDevice(env: SkinEnv) {
     val lyricsMode = "ds_lyrics" in flags
     val lyrics by com.retrodeck.app.media.LyricsRepository.state.collectAsState()
     val geo = remember { PageGeometry() }
+    // No lyrics for this song (or it's instrumental)? Print the regular paper instead, with a short note.
+    val Status = com.retrodeck.app.media.LyricsRepository.Status
+    val thisSong = lyrics.key == com.retrodeck.app.media.LyricsRepository.keyOf(np.title, np.artist)
+    val noWords = thisSong && (lyrics.status == Status.Missing || lyrics.status == Status.Instrumental)
+    val printLyrics = lyricsMode && !noWords
+    val note = when {
+        !lyricsMode || !noWords -> ""
+        lyrics.status == Status.Instrumental -> "[EDITOR'S NOTE: This one has no words, so the presses ran the news instead.] "
+        else -> "[EDITOR'S NOTE: No lyrics on file for this one, so the presses ran the news instead.] "
+    }
     DeviceBox {
         val L = remember(w, h, env.form, safeTop, safeBottom) { dsLayout(this, env.form) }
-        Canvas(Modifier.at(Rect(0f, 0f, w, h))) { drawFrontPage(L, np, paper, grid, date, edition, lyricsMode, if (env.rawArt) rawImg else null, geo) }
+        Canvas(Modifier.at(Rect(0f, 0f, w, h))) { drawFrontPage(L, np, paper, grid, date, edition, printLyrics, if (env.rawArt) rawImg else null, geo, note) }
         // lyrics live on their own layer so only they redraw as the song moves
-        if (lyricsMode && np.hasTrack) Canvas(Modifier.at(Rect(0f, 0f, w, h))) { drawLyrics(geo, lyrics, np, pos, L.u) }
+        if (printLyrics && np.hasTrack) Canvas(Modifier.at(Rect(0f, 0f, w, h))) { drawLyrics(geo, lyrics, np, pos, L.u) }
         ArtTapZone(env) { geo.photo }
         Canvas(Modifier.at(L.progress)) { drawReadingTime(np, pos) }
         val labels = listOf("PREVIOUS\nEDITION", if (np.isPlaying) "STOP THE\nPRESSES!" else "START THE\nPRESSES!", "NEXT\nEDITION")
@@ -215,7 +226,7 @@ private fun DrawScope.rule(x0: Float, x1: Float, y: Float, thick: Float) = drawR
 
 private fun DrawScope.drawFrontPage(
     L: DsLayout, np: NowPlaying, paper: Color, grid: FloatArray, date: String,
-    ed: NewsDesk.Edition, lyricsMode: Boolean, raw: ImageBitmap?, geo: PageGeometry,
+    ed: NewsDesk.Edition, lyricsMode: Boolean, raw: ImageBitmap?, geo: PageGeometry, note: String = "",
 ) {
     val u = L.u
     drawPaper(paper, if (L.landscape) null else L.fold)
@@ -282,7 +293,7 @@ private fun DrawScope.drawFrontPage(
     val wrapUnder = capEnd + u * 0.015f
     geo.textCol = textCol; geo.page = p; geo.top = textCol.top + u * 0.07f; geo.bottom = bodyBottom; geo.wrapUnder = wrapUnder; geo.landscape = L.landscape
     if (!lyricsMode) {
-        flowJustified(ed.body, textCol.top + u * 0.07f, bodyBottom, u * 0.027f, 1.32f) { lineTop ->
+        flowJustified(note + ed.body, textCol.top + u * 0.07f, bodyBottom, u * 0.027f, 1.32f) { lineTop ->
             if (L.landscape || lineTop < wrapUnder) textCol.left to textCol.width else p.left to p.width
         }
     }
@@ -402,7 +413,8 @@ private fun dsWidgetGeo(w: Float, h: Float): WidgetGeometry {
     val gap = w * 0.02f
     val bw = (w * 0.9f - gap * 2) / 3
     val stamps = List(3) { i -> Rect(w * 0.05f + i * (bw + gap), h - bh - h * 0.07f, w * 0.05f + i * (bw + gap) + bw, h - h * 0.07f) }
-    return WidgetGeometry(Rect(w * 0.05f, h * 0.06f, w * 0.95f, stamps[0].top - h * 0.04f), stamps)
+    // leaves a strip above the stamps for the reading-time (progress) line
+    return WidgetGeometry(Rect(w * 0.05f, h * 0.06f, w * 0.95f, stamps[0].top - h * 0.12f), stamps)
 }
 
 private fun DrawScope.drawDsWidget(f: WidgetFrame) {
@@ -451,6 +463,11 @@ private fun DrawScope.drawDsWidget(f: WidgetFrame) {
         } else {
             flowJustified(NewsDesk.edition(np).body, y, tc.bottom, ls * 0.92f, 1.25f) { tc.left to tc.width }
         }
+    }
+    // reading time = song progress
+    if (np.hasTrack) {
+        val pr = Rect(s.left, s.bottom + u * 0.015f, s.right, f.geo.buttons[0].top - u * 0.02f)
+        androidx.compose.ui.graphics.drawscope.translate(pr.left, pr.top) { drawIntoLcd(pr.size) { drawReadingTime(np, np.livePosition()) } }
     }
     val labels = listOf("◀ PREV.", if (np.isPlaying) "STOP PRESSES" else "START PRESSES", "NEXT ▶")
     f.geo.buttons.forEachIndexed { i, r ->

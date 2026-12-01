@@ -94,11 +94,12 @@ private fun awLayout(s: DeviceScope, form: Form): AwLayout {
     val meters = listOf(Rect(w * 0.06f, mTop, w * 0.485f, mTop + mh), Rect(w * 0.515f, mTop, w * 0.94f, mTop + mh))
     val ctl = (tabletop?.hingeBottom ?: meters[0].bottom) + w * 0.04f
     val avail = h - capB - ctl
-    val kr = min(w * 0.17f, avail * 0.24f)
+    // big knobs pushed out to the sides so BASS / TREBLE sit clear between them
+    val kr = min(w * 0.14f, avail * 0.22f)
     val ky = ctl + kr * 1.15f
-    val volume = Rect(Offset(w * 0.25f, ky), kr)
-    val tuning = Rect(Offset(w * 0.75f, ky), kr * 1.08f)
-    val small = listOf(Rect(Offset(w * 0.44f, ky - kr * 0.45f), kr * 0.4f), Rect(Offset(w * 0.56f, ky - kr * 0.45f), kr * 0.4f))
+    val volume = Rect(Offset(w * 0.19f, ky), kr)
+    val tuning = Rect(Offset(w * 0.81f, ky), kr * 1.08f)
+    val small = listOf(Rect(Offset(w * 0.43f, ky - kr * 0.45f), kr * 0.34f), Rect(Offset(w * 0.57f, ky - kr * 0.45f), kr * 0.34f))
     val ty = ctl + avail * 0.72f
     val tw = min(w * 0.055f, avail * 0.11f)
     val toggles = List(6) { i -> Rect(Offset(w * (0.1f + i * 0.16f), ty), tw) }
@@ -116,6 +117,7 @@ val AnalogWoodSkin = Skin(
     device = { env -> AnalogWoodDevice(env) },
     widgetLayout = { w, h -> awWidgetGeo(w, h) },
     widget = { f -> drawAwWidget(f) },
+    tipStyle = TipStyle.AnalogWood,
     tips = listOf(
         "Toggles: ◀◀ PLAY ▶▶ skip and play; SHUFFLE and REPEAT light lamps in the dial; SKINS opens themes.",
         "Turn VOLUME for volume. Turn TUNING to scrub through the song; the dial needle shows where you are.",

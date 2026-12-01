@@ -125,7 +125,60 @@ class Skin(
     val widgetExtraAnims: List<WidgetAnim> = emptyList(),
     /** First-visit tips: what each control does on this device. */
     val tips: List<String> = emptyList(),
+    /** How the tips card looks, so it matches this device. */
+    val tipStyle: TipStyle = TipStyle.Default,
 )
+
+/** Look of a device's first-visit tips card. */
+@Immutable
+class TipStyle(
+    val card: androidx.compose.ui.graphics.Brush,
+    val border: Color,
+    val borderWidth: androidx.compose.ui.unit.Dp,
+    val radius: androidx.compose.ui.unit.Dp,
+    val ink: Color,
+    val titleInk: Color,
+    val accent: Color,
+    val font: androidx.compose.ui.text.font.FontFamily,
+    val titleFont: androidx.compose.ui.text.font.FontFamily = font,
+    val title: String,
+    val bullet: String,
+    val button: String,
+    val buttonBg: Color,
+    val buttonInk: Color,
+    val titleSize: Float = 22f,
+) {
+    companion object {
+        private fun solid(c: Color) = androidx.compose.ui.graphics.SolidColor(c)
+        private fun v(vararg c: Color) = androidx.compose.ui.graphics.Brush.verticalGradient(c.toList())
+        private val Mono = androidx.compose.ui.text.font.FontFamily.Monospace
+        private val Serif = androidx.compose.ui.text.font.FontFamily.Serif
+        private val Sans = androidx.compose.ui.text.font.FontFamily.SansSerif
+        private val Cursive = androidx.compose.ui.text.font.FontFamily.Cursive
+        private val Dp = { d: Int -> androidx.compose.ui.unit.Dp(d.toFloat()) }
+
+        val Default = TipStyle(solid(Color(0xFF1C1D22)), Color.Transparent, Dp(0), Dp(22), Color(0xFFCFD2DA), Color.White, Color(0xFFFF5A36), Sans,
+            title = "", bullet = "•", button = "Got it", buttonBg = Color(0xFFFF5A36), buttonInk = Color.White)
+        val PocketColor = TipStyle(solid(Color(0xFFF8F4E3)), Color(0xFF202030), Dp(4), Dp(6), Color(0xFF202030), Color(0xFFD02040), Color(0xFFFF3B30), Mono,
+            title = "HOW TO PLAY!", bullet = "▶", button = "A: OK!", buttonBg = Color(0xFF2A58C8), buttonInk = Color.White)
+        val PocketBoy = TipStyle(solid(Color(0xFF9BBC0F)), Color(0xFF0F380F), Dp(4), Dp(4), Color(0xFF0F380F), Color(0xFF0F380F), Color(0xFF9E2556), Mono,
+            title = "HOW TO PLAY", bullet = "▸", button = "PRESS A", buttonBg = Color(0xFF0F380F), buttonInk = Color(0xFF9BBC0F))
+        val ClickPod = TipStyle(v(Color.White, Color(0xFFE9EDF1)), Color(0xFF8E979F), Dp(1), Dp(14), Color(0xFF1A1D22), Color(0xFF1A1D22), Color(0xFF2E7BD6), Sans,
+            title = "Tips", bullet = "›", button = "OK", buttonBg = Color(0xFF3D8BDB), buttonInk = Color.White)
+        val WalkTape = TipStyle(solid(Color(0xFFF2E9D2)), Color(0xFFE8542F), Dp(3), Dp(8), Color(0xFF2B2B2B), Color(0xFF1B2A6B), Color(0xFFFF7A1A), Sans,
+            titleFont = Cursive, title = "How to play this tape", bullet = "◆", button = "▶ PLAY", buttonBg = Color(0xFFFF7A1A), buttonInk = Color.White, titleSize = 26f)
+        val PocketPet = TipStyle(v(Color(0xFFFFE0EE), Color(0xFFF7B8D6)), Color.White, Dp(3), Dp(28), Color(0xFF6B2F8A), Color(0xFF6B2F8A), Color(0xFFE6559A), Mono,
+            title = "HI FRIEND! ♥", bullet = "♥", button = "OK!", buttonBg = Color(0xFFFFD447), buttonInk = Color(0xFF6B4B00))
+        val SpinDisc = TipStyle(v(Color(0xFFFFCE7A), Color(0xFFFFB13B)), Color(0xFF3C4048), Dp(4), Dp(10), Color(0xFF3A2200), Color(0xFF3A2200), Color(0xFF2B8FD6), Mono,
+            title = "READ ME", bullet = "▶", button = "PLAY", buttonBg = Color(0xFF2B8FD6), buttonInk = Color.White)
+        val StreetBox = TipStyle(solid(Color(0xFF05080A)), Color(0xFFE6E9ED), Dp(2), Dp(8), Color(0xFF52F5E9), Color(0xFFFF3B6B), Color(0xFF52F5E9), Mono,
+            title = "LISTEN UP!", bullet = "★", button = "PUMP IT", buttonBg = Color(0xFFE0283C), buttonInk = Color.White)
+        val AnalogWood = TipStyle(v(Color(0xFF6E4029), Color(0xFF3A1F12)), Color(0xFFC9A35B), Dp(3), Dp(6), Color(0xFFF4E4C1), Color(0xFFFFC35A), Color(0xFFFFC35A), Serif,
+            title = "Operating Instructions", bullet = "●", button = "POWER ON", buttonBg = Color(0xFFC9A35B), buttonInk = Color(0xFF3A1F12))
+        val DailySpin = TipStyle(solid(Color(0xFFF1E8D4)), Color(0xFF1B1813), Dp(2), Dp(2), Color(0xFF1B1813), Color(0xFF1B1813), Color(0xFFB3261E), Serif,
+            title = "A READER'S GUIDE", bullet = "■", button = "READ ON", buttonBg = Color(0xFF1B1813), buttonInk = Color(0xFFF1E8D4), titleSize = 24f)
+    }
+}
 
 object SkinCatalog {
     val all: List<Skin> by lazy {

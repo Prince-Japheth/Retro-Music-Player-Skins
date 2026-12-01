@@ -35,6 +35,7 @@ import com.retrodeck.app.ui.render.Textures
 import com.retrodeck.app.ui.render.bevel
 import com.retrodeck.app.ui.render.brushedMetal
 import com.retrodeck.app.ui.render.darken
+import com.retrodeck.app.ui.render.lighten
 import com.retrodeck.app.ui.render.dropShadow
 import com.retrodeck.app.ui.render.glassGlare
 import com.retrodeck.app.ui.render.innerShadow
@@ -115,6 +116,7 @@ val WalkTapeSkin = Skin(
     device = { env -> WalkTapeDevice(env) },
     widgetLayout = { w, h -> wtWidgetGeo(w, h) },
     widget = { f -> drawWtWidget(f) },
+    tipStyle = TipStyle.WalkTape,
     tips = listOf(
         "REW / FF skip songs. PLAY stays pressed while playing; STOP pauses.",
         "Slide SHUFFLE and REPEAT to change play mode. Roll the VOL wheel for volume.",
@@ -353,7 +355,8 @@ private fun ThumbWheel(modifier: Modifier, body: Color, onStep: (Int) -> Unit) {
 private fun wtWidgetGeo(w: Float, h: Float): WidgetGeometry {
     val th = h * 0.62f
     val tw = min(th * 1.58f, w * 0.6f)
-    val tape = Rect(h * 0.12f, (h - tw / 1.58f) / 2, h * 0.12f + tw, (h + tw / 1.58f) / 2)
+    // cassette sits high so the counter + tape-progress strip fits under the door
+    val tape = Rect(h * 0.12f, h * 0.08f, h * 0.12f + tw, h * 0.08f + tw / 1.58f)
     val kx = tape.right + h * 0.12f
     val kw = w - kx - h * 0.1f
     val kh = (h * 0.78f) / 3.3f
@@ -380,6 +383,24 @@ private fun DrawScope.drawWtWidget(f: WidgetFrame) {
     f.geo.buttons.forEachIndexed { i, k ->
         pianoKey(k, if (i == 1) Orange else Chrome, false, k.height * 0.16f, latched = i == 1 && f.np.isPlaying)
         text(glyphs[i], k.center.x, k.center.y + k.height * 0.08f, k.height * 0.36f, Color(0xFF1C2230), Faces.sansBlack, Align.Center)
+    }
+    // counter + tape progress under the door
+    val pr = Rect(door.left, door.bottom + size.height * 0.05f, door.right, size.height - size.height * 0.05f)
+    if (f.np.hasTrack && pr.height > 4f) {
+        val pos = f.np.livePosition()
+        val ts = pr.height * 0.62f
+        val left = formatTime(pos)
+        val right = formatTime(f.np.durationMs)
+        text(left, pr.left, pr.bottom - pr.height * 0.18f, ts, Chrome, Faces.mono)
+        text(right, pr.right, pr.bottom - pr.height * 0.18f, ts, Chrome, Faces.mono, Align.Right)
+        val bl = pr.left + com.retrodeck.app.ui.render.measureText("00:00", ts, Faces.mono) + pr.height * 0.4f
+        val br = pr.right - com.retrodeck.app.ui.render.measureText("00:00", ts, Faces.mono) - pr.height * 0.4f
+        val groove = rrect(Rect(bl, pr.center.y - pr.height * 0.18f, br, pr.center.y + pr.height * 0.18f), pr.height * 0.18f)
+        drawPath(groove, Color(0xFF0E0E10))
+        com.retrodeck.app.ui.render.innerShadow(groove, blur = 3f, dy = 2f)
+        val fw = (br - bl) * f.np.progress()
+        if (fw > 1f) drawPath(rrect(Rect(bl, pr.center.y - pr.height * 0.14f, bl + fw, pr.center.y + pr.height * 0.14f), pr.height * 0.14f),
+            Brush.verticalGradient(listOf(Orange.lighten(0.3f), Orange, Orange.darken(0.3f)), pr.center.y - pr.height * 0.14f, pr.center.y + pr.height * 0.14f))
     }
     // "playing" lamp
     val lamp = Offset(door.right + (kb.left - door.right) / 2, size.height * 0.5f)

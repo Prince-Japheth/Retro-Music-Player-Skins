@@ -38,6 +38,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -323,7 +325,10 @@ private fun SkinPicker(
                 if (!accessGranted) Chip("Connect music", highlight = true, onClick = onGrantAccess)
                 if (onAddWidget != null) Chip("+ Home widget", onClick = onAddWidget)
             }
-            LazyVerticalGrid(GridCells.Adaptive(160.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // open with the current device in view (it may be at the bottom of the list)
+            val grid = rememberLazyGridState()
+            LaunchedEffect(Unit) { grid.scrollToItem(SkinCatalog.all.indexOfFirst { it.id == current }.coerceAtLeast(0)) }
+            LazyVerticalGrid(GridCells.Adaptive(160.dp), state = grid, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(SkinCatalog.all, key = { it.id }) { s ->
                     val selected = s.id == current
                     val v = variants[s.id] ?: 0

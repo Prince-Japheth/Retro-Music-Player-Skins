@@ -114,6 +114,7 @@ val ClickPodSkin = Skin(
     device = { env -> ClickPodDevice(env) },
     widgetLayout = { w, h -> podWidgetGeo(w, h) },
     widget = { f -> drawPodWidget(f) },
+    tipStyle = TipStyle.ClickPod,
     tips = listOf(
         "Tap ⏮ ⏭ to skip, ▶❚❚ to play / pause. MENU opens themes.",
         "Drag your thumb around the wheel to scrub through the song.",

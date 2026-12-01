@@ -7,6 +7,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.drawscope.clipRect
+import com.retrodeck.app.ui.render.PixelFont
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -62,7 +64,7 @@ private fun sdLayout(s: DeviceScope, form: Form): SdLayout {
         val lid = Offset(max(s.safeLeft, 0f) + w * 0.03f + d / 2, h / 2)
         val px = lid.x + d / 2 + w * 0.05f
         val pw = w - s.safeRight - w * 0.04f - px
-        val lcd = Rect(px, h * 0.12f, px + pw, h * 0.12f + h * 0.26f)
+        val lcd = Rect(px, h * 0.1f, px + pw, h * 0.1f + h * 0.34f)
         val kr = min(pw / 10f, h * 0.085f) * 1.16f
         val ky = lcd.bottom + h * 0.2f
         val keys = List(4) { i -> Rect(Offset(px + pw * (0.125f + i * 0.25f), ky), kr * if (i == 2) 1.25f else 1f) }
@@ -78,7 +80,7 @@ private fun sdLayout(s: DeviceScope, form: Form): SdLayout {
     val lid = Offset(w / 2, top + d / 2)
     val pTop = (tabletop?.hingeBottom ?: (top + d)) + w * 0.06f
     val avail = h - pTop - max(s.safeBottom, 0f)
-    val lcd = Rect(w * 0.1f, pTop, w * 0.9f, pTop + min(w * 0.2f, avail * 0.3f))
+    val lcd = Rect(w * 0.1f, pTop, w * 0.9f, pTop + min(w * 0.3f, avail * 0.36f))
     val kr = min(w * 0.075f, avail * 0.11f) * 1.16f
     val ky = lcd.bottom + (avail - lcd.height) * 0.36f
     val keys = List(4) { i -> Rect(Offset(w * (0.18f + i * 0.213f), ky), kr * if (i == 2) 1.25f else 1f) }
@@ -98,6 +100,7 @@ val SpinDiscSkin = Skin(
     device = { env -> SpinDiscDevice(env) },
     widgetLayout = { w, h -> sdWidgetGeo(w, h) },
     widget = { f -> drawSdWidget(f) },
+    tipStyle = TipStyle.SpinDisc,
     tips = listOf(
         "SKIP, STOP and the blue PLAY/PAUSE key work like the real thing. Flip HOLD to lock the keys.",
         "PLAY MODE toggles shuffle; REPEAT cycles repeat. The LCD shows SHUF / RPT.",
@@ -113,6 +116,7 @@ private fun SpinDiscDevice(env: SkinEnv) {
     val np = env.np
     val body = SdVariants.pick(env.variant, env.custom)
     val clock = rememberMusicClock(np.isPlaying, spinUpSeconds = 1.8f) // discs coast down slowly
+    val time = rememberFrameTime()
     val pos by rememberLivePositionState(np)
     val art = rememberArt(np.art)
     var hold by remember { mutableStateOf(false) }
@@ -123,7 +127,7 @@ private fun SpinDiscDevice(env: SkinEnv) {
         Canvas(Modifier.at(L.window)) { drawDiscWindow(np, art, clock.t, env.rawArt) }
         ArtTapZone(env) { L.window }
         MenuAnchor(env, L.latch)
-        Canvas(Modifier.at(L.lcd)) { drawSdLcd(np, pos, hold, battery.value) }
+        Canvas(Modifier.at(L.lcd)) { drawSdLcd(np, pos, hold, battery.value, time.value) }
         val glyphs = listOf("⏮", "■", if (np.isPlaying) "❚❚" else "▶", "⏭")
         val acts = listOf<() -> Unit>({ env.actions.previous() }, { env.actions.stop() }, { env.actions.playPause() }, { env.actions.next() })
         L.keys.forEachIndexed { i, r ->
@@ -234,11 +238,34 @@ fun DrawScope.drawDiscWindow(np: NowPlaying, art: ImageBitmap?, t: Float, raw: B
 }
 
 /** Amber backlit segment LCD. */
-fun DrawScope.drawSdLcd(np: NowPlaying, pos: Long, hold: Boolean, battery: com.retrodeck.app.media.Battery) {
+fun DrawScope.drawSdLcd(np: NowPlaying, pos: Long, hold: Boolean, battery: com.retrodeck.app.media.Battery, timeMs: Long = 0L) {
     drawRect(Brush.verticalGradient(listOf(Amber.lighten(0.25f), Amber, Amber.darken(0.08f))))
     val off = AmberInk.copy(alpha = 0.07f)
+    if (size.width < size.height * 2.2f) return drawSdLcdCompact(np, pos, battery, off)
+    // top two thirds: track, time and status segments
+    val segH = size.height * 0.66f
+    drawIntoLcd(Size(size.width, segH)) { drawSdSegments(np, pos, hold, battery, off) }
+    // bottom row: CD-TEXT — the song title and artist scrolling in dot-matrix, like CD-Text players did
     val h = size.height
-    if (size.width < h * 3f) return drawSdLcdCompact(np, pos, battery, off)
+    drawLine(AmberInk.copy(alpha = 0.35f), Offset(h * 0.12f, segH), Offset(size.width - h * 0.12f, segH), 1.5f)
+    val row = Rect(h * 0.12f, segH + h * 0.05f, size.width - h * 0.12f, h - h * 0.05f)
+    val px = row.height / 8.5f
+    val msg = PixelFont.clean(if (np.hasTrack) "${np.title}  -  ${np.artist}" else "NO DISC").let { if (np.hasTrack) "$it     " else it }
+    val tw = PixelFont.width(msg, px)
+    val off2 = marquee(timeMs, tw, row.width, px * 14)
+    clipRect(row.left, row.top, row.right, row.bottom) {
+        with(PixelFont) {
+            // unlit dot cells along the row, then the lit text (scrolling when it doesn't fit)
+            drawPixelText(" ".repeat((row.width / (px * 6)).toInt() + 1), Offset(row.left, row.top + px * 0.6f), px, AmberInk, ghost = AmberInk.copy(alpha = 0.06f))
+            drawPixelText(msg, Offset(row.left - off2, row.top + px * 0.6f), px, AmberInk)
+            if (off2 > 0f) drawPixelText(msg, Offset(row.left - off2 + tw + row.width * 0.35f, row.top + px * 0.6f), px, AmberInk)
+        }
+    }
+    drawRect(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.18f), Color.Transparent), Offset(size.width * 0.5f, h * 0.2f), size.width * 0.6f))
+}
+
+private fun DrawScope.drawSdSegments(np: NowPlaying, pos: Long, hold: Boolean, battery: com.retrodeck.app.media.Battery, off: Color) {
+    val h = size.height
     with(SevenSeg) {
         val track = "%02d".format(np.trackSerial % 100)
         text("TRACK", h * 0.12f, h * 0.27f, h * 0.15f, AmberInk, Faces.sansBold, spacing = 0.1f)
@@ -262,9 +289,6 @@ fun DrawScope.drawSdLcd(np: NowPlaying, pos: Long, hold: Boolean, battery: com.r
     val bars = ((battery.percent + 24) / 25).coerceIn(0, 4)
     for (i in 0 until 4) drawRect(AmberInk.copy(alpha = if (i < bars) 1f else 0.1f), Offset(bx + h * (0.03f + i * 0.08f), h * 0.13f), Size(h * 0.06f, h * 0.1f))
     text("${battery.percent}%", bx + h * 0.45f, h * 0.25f, h * 0.15f, AmberInk, Faces.sansBlack)
-    // backlight bloom + glass
-    drawRect(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.18f), Color.Transparent), Offset(size.width * 0.5f, h * 0.2f), size.width * 0.6f))
-    glow(Offset(size.width / 2, h / 2), size.width * 0.01f, Amber)
 }
 
 /** Narrow version of the LCD for the widget: track + battery on top, big time below. */
