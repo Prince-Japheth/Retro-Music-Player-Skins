@@ -49,7 +49,12 @@ private val PcVariants = listOf(
     Variant("Kiwi", Color(0xFF86B52B)),
     Variant("Dandelion", Color(0xFFF0B81C)),
     Variant("Smoke", Color(0xFF4F4C55)),
+    Variant("Blossom", Color(0xFFF4C7D1)),
 )
+private val Blossom = Color(0xFFF4C7D1)
+
+/** Most colorways have dark rubber controls; Blossom's are molded in the same pastel pink as the shell. */
+private fun buttonsFor(body: Color) = if (body == Blossom) Color(0xFFF0BCC8) else ButtonDark
 private val ButtonDark = Color(0xFF26252B)
 private val Bezel = Color(0xFF2B2B33)
 private val LogoColors = listOf(Color(0xFFE5433D), Color(0xFFF39A2B), Color(0xFFF5D43A), Color(0xFF45B04B), Color(0xFF3C7FE0))
@@ -174,11 +179,11 @@ private fun PocketColorDevice(env: SkinEnv) {
         }
         // ---- controls
         ArtTapZone(env) { val vp = L.lcd.width / 160f; Rect(L.lcd.left + 50 * vp, L.lcd.top + 8 * vp, L.lcd.left + 110 * vp, L.lcd.top + 68 * vp) }
-        DPadControl(Modifier.at(L.dpad), ButtonDark) { arm ->
+        DPadControl(Modifier.at(L.dpad), buttonsFor(body)) { arm ->
             when (arm) { 0 -> env.actions.volumeUp(); 1 -> env.actions.next(); 2 -> env.actions.volumeDown(); else -> env.actions.previous() }
         }
-        DomeButton({ env.actions.playPause() }, Modifier.at(L.a), ButtonDark, gloss = 0.35f)
-        DomeButton({ env.actions.toggleShuffle() }, Modifier.at(L.b), ButtonDark, gloss = 0.35f)
+        DomeButton({ env.actions.playPause() }, Modifier.at(L.a), buttonsFor(body), gloss = 0.35f)
+        DomeButton({ env.actions.toggleShuffle() }, Modifier.at(L.b), buttonsFor(body), gloss = 0.35f)
         PillButton({ env.actions.nextVariant() }, Modifier.at(L.select), Color(0xFF3B3A40))
         PillButton({ env.actions.cycleRepeat() }, Modifier.at(L.start), Color(0xFF3B3A40))
         PillButton({ env.actions.openMenu() }, Modifier.at(L.menu), Color(0xFF3B3A40))
@@ -317,7 +322,7 @@ private fun pcWidgetGeo(w: Float, h: Float) = handheldWidgetGeo(w, h)
 private fun DrawScope.drawPcWidget(f: WidgetFrame) {
     val body = PcVariants.pick(f.variant, f.custom)
     val art = f.np.art?.let { ArtCache.pixelate(it, 56, 5).asImageBitmap() } ?: pixelPlaceholder(f.np.album.ifBlank { f.np.title }, 28)
-    drawHandheldWidget(f, body, Bezel, ButtonDark, ButtonDark, body.darken(0.5f)) {
+    drawHandheldWidget(f, body, Bezel, buttonsFor(body), buttonsFor(body), body.darken(0.5f)) {
         drawPocketColorLcd(f.np, f.np.livePosition(), art, f.timeMs, if (f.rawArt) f.np.art?.asImageBitmap() else null)
     }
 }
