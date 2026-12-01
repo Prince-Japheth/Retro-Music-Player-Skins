@@ -227,7 +227,7 @@ private fun DrawScope.drawWoofer(beat: Float, energy: Float) {
 }
 
 /** Vacuum-fluorescent display: dot-matrix title + 16-band analyzer + tuner readout. */
-fun DrawScope.drawVfd(np: NowPlaying, pos: Long, clock: MusicClock?, timeMs: Long, phase: Float? = null) {
+fun DrawScope.drawVfd(np: NowPlaying, pos: Long, clock: MusicClock?, timeMs: Long, phase: Float? = null, compact: Boolean = false) {
     drawRect(Color(0xFF040708))
     drawRect(Brush.verticalGradient(listOf(Color(0xFF0B1A1C), Color(0xFF030506))))
     val px = size.height / 30f
@@ -241,9 +241,9 @@ fun DrawScope.drawVfd(np: NowPlaying, pos: Long, clock: MusicClock?, timeMs: Lon
             if (off > 0f) drawPixelText(title, Offset(size.width * 0.02f - off + tw + size.width * 0.3f, px * 1.2f), px, Vfd)
         }
         // status row: state on the left, play modes in the middle, time on the right.
-        // Narrow displays (the widget) use short labels so the three never collide.
+        // The small widget display uses short labels so the three never collide; the app keeps full ones.
         val t = "%d:%02d".format(pos / 60000, (pos / 1000) % 60)
-        val narrow = size.width < size.height * 3.2f
+        val narrow = compact
         val sp = px * 0.7f
         val y = size.height - px * 6.5f
         val state = if (narrow) (if (np.isPlaying) ">" else "||") else (if (np.isPlaying) "TAPE >" else "TAPE ||")
@@ -319,7 +319,7 @@ private fun DrawScope.drawSbWidget(f: WidgetFrame) {
     }
     val d = f.geo.screen
     recess(rrect(d.inflate(3f), 4f), Color.Black, 3f)
-    translate(d.left, d.top) { drawIntoLcd(d.size) { drawVfd(f.np, f.np.livePosition(), f.clock(), f.timeMs, f.phase) } }
+    translate(d.left, d.top) { drawIntoLcd(d.size) { drawVfd(f.np, f.np.livePosition(), f.clock(), f.timeMs, f.phase, compact = true) } }
     val glyphs = listOf("◀◀", if (f.np.isPlaying) "❚❚" else "▶", "▶▶")
     f.geo.buttons.forEachIndexed { i, k ->
         pianoKey(k, if (i == 1) Red else ChromeHi, false, k.height * 0.16f, latched = i == 1 && f.np.isPlaying)
