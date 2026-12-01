@@ -68,7 +68,8 @@ class RetroWidget : GlanceAppWidget() {
     private fun Content() {
         val np by PlayerRepository.state.collectAsState()
         // Read so that time-based content (lyrics line, clock, progress) re-renders on each tick.
-        val tick by WidgetClock.tick.collectAsState()
+        // .value is read here on purpose: that read is what makes each tick trigger a re-render.
+        @Suppress("UNUSED_VARIABLE") val tick = WidgetClock.tick.collectAsState().value
         val skinId by SkinPrefs.skinId.collectAsState()
         val variants by SkinPrefs.variants.collectAsState()
         val skin = SkinCatalog.byId(skinId)
