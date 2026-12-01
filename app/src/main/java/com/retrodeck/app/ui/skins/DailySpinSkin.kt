@@ -484,7 +484,8 @@ private fun DrawScope.drawDsWidget(f: WidgetFrame) {
                 val lines = ly.lines
                 val cur = ly.currentIndex(np.livePosition() + 300, np.durationMs)
                 val indent = ls * 0.9f
-                var i = cur
+                // past the last sung line (outro): keep showing the final line rather than going blank
+                var i = if (lines.drop(cur).all { it.isBlank() }) lines.indexOfLast { it.isNotBlank() }.coerceAtLeast(0) else cur
                 var ly2 = y + ls
                 while (i < lines.size && ly2 <= tc.bottom) {
                     val line = lines[i]
