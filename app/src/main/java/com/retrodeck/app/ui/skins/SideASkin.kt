@@ -731,11 +731,12 @@ private class SaXf(val G: SaGeo, val cx: Float, val cy: Float) {
 }
 
 private fun saXf(w: Float, h: Float): SaXf {
-    val wU = 1f + 2 * PAD
-    val hU = 1f / ASPECT + 2 * PAD
-    // rotated: canvas height (hU) runs across the widget, canvas width (wU) runs down it
-    val bw = min(w * 0.99f / hU, h * 1.04f / wU)
-    return SaXf(SaGeo(bw), w / 2, h / 2)
+    // lying on its side: the body's width runs down the widget, and its length stretches to the full widget width
+    // (margins only leave room for the shadow and the cap / bar / wheel that stick out)
+    val m = 0.05f
+    val bw = min(h * 0.99f / (1f + 2 * m), w * 0.99f / (1f / ASPECT + 2 * m))
+    val tall = w * 0.99f - 2 * bw * m
+    return SaXf(SaGeo(bw, tall), w / 2, h / 2)
 }
 
 private fun saWidgetGeo(w: Float, h: Float): WidgetGeometry {
