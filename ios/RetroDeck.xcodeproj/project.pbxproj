@@ -1,0 +1,461 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0F671938870C38A17C0EECD7 /* NowPlaying.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA0ED13803268D4A3305D804 /* NowPlaying.swift */; };
+		14620E3E1F519DDE4D368C67 /* WalkTapeSkin.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5E604C5105ECE20BC3A714C /* WalkTapeSkin.swift */; };
+		27B23D02CE5B6AA22979EC1B /* Controls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 389E8EFBE04A2934B062E6D7 /* Controls.swift */; };
+		2D667EC39A8A80A1969ACDC1 /* NewsDesk.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83F868FAAB0235FCFE1BD554 /* NewsDesk.swift */; };
+		30B64AA4EF28F8B38D47048A /* PlayerScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 774F2DB987040CF4FCFCFBFE /* PlayerScreen.swift */; };
+		3DFCCB6CC42D481182FADCC3 /* PocketColorSkin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8753932AFCCB12EB979BB25A /* PocketColorSkin.swift */; };
+		40FA3DE5E2DE6B79A248F1CD /* Common.swift in Sources */ = {isa = PBXBuildFile; fileRef = A710E0F425F865DB1FA52CFC /* Common.swift */; };
+		4695CED8D9BCB0E99B6E608F /* StreetBoxSkin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88E06B45C0B7DE44EB8E632A /* StreetBoxSkin.swift */; };
+		4D788B6DBBA98F04E76217E4 /* LcdText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90B19D44C3764178A1D0D165 /* LcdText.swift */; };
+		56D6AC77BA40189E211D6673 /* LyricsRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C75A178550372E966D8ED66 /* LyricsRepository.swift */; };
+		59C4287347E49E10AC178E15 /* DeviceBox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6CEAE537B3B030A3D0BD3B11 /* DeviceBox.swift */; };
+		5A2D6F75483B653548DE5A27 /* AnalogWoodSkin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78990C2AE9005D18F8919EA7 /* AnalogWoodSkin.swift */; };
+		5AB2D2EC6128967331A14447 /* BatteryMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B25F9176B9CD59A49EB9423 /* BatteryMonitor.swift */; };
+		5D7DD55EC0DFC8F9A6A029DB /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 961507688655D3B6D7B441B9 /* Assets.xcassets */; };
+		5E501364DF2DF1901E8E181B /* Icons.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70D1DDE873796BCC97D6017D /* Icons.swift */; };
+		61F7BA7BC03BB632F2F11439 /* RetroDeckApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6DB010AE4DCB9D411B3FB71 /* RetroDeckApp.swift */; };
+		76515931A603CA9D2662D24F /* Skin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48EF86ABABEDD4E862148A98 /* Skin.swift */; };
+		8589AED184B071CC616F2935 /* AudioAnalyzer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A067C09B50819EF4AA83212E /* AudioAnalyzer.swift */; };
+		8C609024D83733E0D7467905 /* TipCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 924AB3070D9E84EBBD7E6B0D /* TipCards.swift */; };
+		9360C610391FD2555E672E92 /* Draw.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82961C5D0C744A3FF2C4084A /* Draw.swift */; };
+		94424F73E9DB93F5530290FD /* SideASkin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1491ACC59FC6C43A4EC3C020 /* SideASkin.swift */; };
+		A023D9FD6CDE19F2B24BAB30 /* PlayerRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5A7B5592D442B778EEC2CC /* PlayerRepository.swift */; };
+		A5D09B64ED76CC3041B8E25E /* ArtCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FC28441CCB19F1E1A04F670 /* ArtCache.swift */; };
+		A78B6E593C2446DB43E47BE7 /* PocketPetSkin.swift in Sources */ = {isa = PBXBuildFile; fileRef = B15C44BC09E6EC2E60D95DCB /* PocketPetSkin.swift */; };
+		AC06EF488FC097D36D29F494 /* SpinDiscSkin.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFCC3C3A5D3C389779BCE43F /* SpinDiscSkin.swift */; };
+		C655450155C6226BCC6F50D6 /* DailySpinSkin.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2B39416686A35063700C460 /* DailySpinSkin.swift */; };
+		C847CC177CA23E877C5FABCD /* Textures.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0923DB3B1554A9C09E8345 /* Textures.swift */; };
+		E00D6AD53A1812062F46E5D7 /* PocketBoySkin.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA113B4F7809C6083178DEFF /* PocketBoySkin.swift */; };
+		FF4F8094B80A20B04C2FBC49 /* ClickPodSkin.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD60CB8E8FDC1C9AEBD67465 /* ClickPodSkin.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		0E5A7B5592D442B778EEC2CC /* PlayerRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerRepository.swift; sourceTree = "<group>"; };
+		1491ACC59FC6C43A4EC3C020 /* SideASkin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SideASkin.swift; sourceTree = "<group>"; };
+		389E8EFBE04A2934B062E6D7 /* Controls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Controls.swift; sourceTree = "<group>"; };
+		48EF86ABABEDD4E862148A98 /* Skin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Skin.swift; sourceTree = "<group>"; };
+		4B25F9176B9CD59A49EB9423 /* BatteryMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BatteryMonitor.swift; sourceTree = "<group>"; };
+		4C75A178550372E966D8ED66 /* LyricsRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LyricsRepository.swift; sourceTree = "<group>"; };
+		4FC28441CCB19F1E1A04F670 /* ArtCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArtCache.swift; sourceTree = "<group>"; };
+		6CEAE537B3B030A3D0BD3B11 /* DeviceBox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceBox.swift; sourceTree = "<group>"; };
+		70D1DDE873796BCC97D6017D /* Icons.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Icons.swift; sourceTree = "<group>"; };
+		774F2DB987040CF4FCFCFBFE /* PlayerScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerScreen.swift; sourceTree = "<group>"; };
+		78990C2AE9005D18F8919EA7 /* AnalogWoodSkin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalogWoodSkin.swift; sourceTree = "<group>"; };
+		82961C5D0C744A3FF2C4084A /* Draw.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Draw.swift; sourceTree = "<group>"; };
+		83F868FAAB0235FCFE1BD554 /* NewsDesk.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NewsDesk.swift; sourceTree = "<group>"; };
+		8753932AFCCB12EB979BB25A /* PocketColorSkin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PocketColorSkin.swift; sourceTree = "<group>"; };
+		88E06B45C0B7DE44EB8E632A /* StreetBoxSkin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreetBoxSkin.swift; sourceTree = "<group>"; };
+		90B19D44C3764178A1D0D165 /* LcdText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LcdText.swift; sourceTree = "<group>"; };
+		924AB3070D9E84EBBD7E6B0D /* TipCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TipCards.swift; sourceTree = "<group>"; };
+		961507688655D3B6D7B441B9 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		98D40C9779349494AF1CA0D4 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		A067C09B50819EF4AA83212E /* AudioAnalyzer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioAnalyzer.swift; sourceTree = "<group>"; };
+		A6DB010AE4DCB9D411B3FB71 /* RetroDeckApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RetroDeckApp.swift; sourceTree = "<group>"; };
+		A710E0F425F865DB1FA52CFC /* Common.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Common.swift; sourceTree = "<group>"; };
+		B15C44BC09E6EC2E60D95DCB /* PocketPetSkin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PocketPetSkin.swift; sourceTree = "<group>"; };
+		BA278313F218539AD531724A /* RetroDeck.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = RetroDeck.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		BB0923DB3B1554A9C09E8345 /* Textures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Textures.swift; sourceTree = "<group>"; };
+		D2B39416686A35063700C460 /* DailySpinSkin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailySpinSkin.swift; sourceTree = "<group>"; };
+		EA0ED13803268D4A3305D804 /* NowPlaying.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NowPlaying.swift; sourceTree = "<group>"; };
+		EFCC3C3A5D3C389779BCE43F /* SpinDiscSkin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpinDiscSkin.swift; sourceTree = "<group>"; };
+		F5E604C5105ECE20BC3A714C /* WalkTapeSkin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalkTapeSkin.swift; sourceTree = "<group>"; };
+		FA113B4F7809C6083178DEFF /* PocketBoySkin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PocketBoySkin.swift; sourceTree = "<group>"; };
+		FD60CB8E8FDC1C9AEBD67465 /* ClickPodSkin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClickPodSkin.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		13BEF4B4F9E35550B37AA685 /* UI */ = {
+			isa = PBXGroup;
+			children = (
+				774F2DB987040CF4FCFCFBFE /* PlayerScreen.swift */,
+				312592F690DF5C11FE3BB09D /* Render */,
+				59C9507A4C1EBC3E3ED3B4FC /* Skins */,
+			);
+			path = UI;
+			sourceTree = "<group>";
+		};
+		2F5AB3AAF69E7B7ACFE65225 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				BA278313F218539AD531724A /* RetroDeck.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		312592F690DF5C11FE3BB09D /* Render */ = {
+			isa = PBXGroup;
+			children = (
+				389E8EFBE04A2934B062E6D7 /* Controls.swift */,
+				82961C5D0C744A3FF2C4084A /* Draw.swift */,
+				70D1DDE873796BCC97D6017D /* Icons.swift */,
+				90B19D44C3764178A1D0D165 /* LcdText.swift */,
+				BB0923DB3B1554A9C09E8345 /* Textures.swift */,
+			);
+			path = Render;
+			sourceTree = "<group>";
+		};
+		59C9507A4C1EBC3E3ED3B4FC /* Skins */ = {
+			isa = PBXGroup;
+			children = (
+				78990C2AE9005D18F8919EA7 /* AnalogWoodSkin.swift */,
+				FD60CB8E8FDC1C9AEBD67465 /* ClickPodSkin.swift */,
+				A710E0F425F865DB1FA52CFC /* Common.swift */,
+				D2B39416686A35063700C460 /* DailySpinSkin.swift */,
+				6CEAE537B3B030A3D0BD3B11 /* DeviceBox.swift */,
+				83F868FAAB0235FCFE1BD554 /* NewsDesk.swift */,
+				FA113B4F7809C6083178DEFF /* PocketBoySkin.swift */,
+				8753932AFCCB12EB979BB25A /* PocketColorSkin.swift */,
+				B15C44BC09E6EC2E60D95DCB /* PocketPetSkin.swift */,
+				1491ACC59FC6C43A4EC3C020 /* SideASkin.swift */,
+				48EF86ABABEDD4E862148A98 /* Skin.swift */,
+				EFCC3C3A5D3C389779BCE43F /* SpinDiscSkin.swift */,
+				88E06B45C0B7DE44EB8E632A /* StreetBoxSkin.swift */,
+				924AB3070D9E84EBBD7E6B0D /* TipCards.swift */,
+				F5E604C5105ECE20BC3A714C /* WalkTapeSkin.swift */,
+			);
+			path = Skins;
+			sourceTree = "<group>";
+		};
+		7BF12E4690921D6A935173A8 = {
+			isa = PBXGroup;
+			children = (
+				E01627A4055836A410616936 /* RetroDeck */,
+				2F5AB3AAF69E7B7ACFE65225 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		81C369C9DE477E3404446E52 /* Media */ = {
+			isa = PBXGroup;
+			children = (
+				4FC28441CCB19F1E1A04F670 /* ArtCache.swift */,
+				A067C09B50819EF4AA83212E /* AudioAnalyzer.swift */,
+				4B25F9176B9CD59A49EB9423 /* BatteryMonitor.swift */,
+				4C75A178550372E966D8ED66 /* LyricsRepository.swift */,
+				EA0ED13803268D4A3305D804 /* NowPlaying.swift */,
+				0E5A7B5592D442B778EEC2CC /* PlayerRepository.swift */,
+			);
+			path = Media;
+			sourceTree = "<group>";
+		};
+		E01627A4055836A410616936 /* RetroDeck */ = {
+			isa = PBXGroup;
+			children = (
+				961507688655D3B6D7B441B9 /* Assets.xcassets */,
+				98D40C9779349494AF1CA0D4 /* Info.plist */,
+				A6DB010AE4DCB9D411B3FB71 /* RetroDeckApp.swift */,
+				81C369C9DE477E3404446E52 /* Media */,
+				13BEF4B4F9E35550B37AA685 /* UI */,
+			);
+			path = RetroDeck;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		5189C8F9949A124235ACD145 /* RetroDeck */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 35AA38E0AA99AD50840FA64A /* Build configuration list for PBXNativeTarget "RetroDeck" */;
+			buildPhases = (
+				66392E45D5442E7EFD63C6A1 /* Sources */,
+				4F06D8367E97475279EF77A9 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = RetroDeck;
+			packageProductDependencies = (
+			);
+			productName = RetroDeck;
+			productReference = BA278313F218539AD531724A /* RetroDeck.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		562C412BAB98559DDBDC45D9 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					5189C8F9949A124235ACD145 = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 59ABC0C236FA17DD586220EA /* Build configuration list for PBXProject "RetroDeck" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 7BF12E4690921D6A935173A8;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 2F5AB3AAF69E7B7ACFE65225 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				5189C8F9949A124235ACD145 /* RetroDeck */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		4F06D8367E97475279EF77A9 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5D7DD55EC0DFC8F9A6A029DB /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		66392E45D5442E7EFD63C6A1 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5A2D6F75483B653548DE5A27 /* AnalogWoodSkin.swift in Sources */,
+				A5D09B64ED76CC3041B8E25E /* ArtCache.swift in Sources */,
+				8589AED184B071CC616F2935 /* AudioAnalyzer.swift in Sources */,
+				5AB2D2EC6128967331A14447 /* BatteryMonitor.swift in Sources */,
+				FF4F8094B80A20B04C2FBC49 /* ClickPodSkin.swift in Sources */,
+				40FA3DE5E2DE6B79A248F1CD /* Common.swift in Sources */,
+				27B23D02CE5B6AA22979EC1B /* Controls.swift in Sources */,
+				C655450155C6226BCC6F50D6 /* DailySpinSkin.swift in Sources */,
+				59C4287347E49E10AC178E15 /* DeviceBox.swift in Sources */,
+				9360C610391FD2555E672E92 /* Draw.swift in Sources */,
+				5E501364DF2DF1901E8E181B /* Icons.swift in Sources */,
+				4D788B6DBBA98F04E76217E4 /* LcdText.swift in Sources */,
+				56D6AC77BA40189E211D6673 /* LyricsRepository.swift in Sources */,
+				2D667EC39A8A80A1969ACDC1 /* NewsDesk.swift in Sources */,
+				0F671938870C38A17C0EECD7 /* NowPlaying.swift in Sources */,
+				A023D9FD6CDE19F2B24BAB30 /* PlayerRepository.swift in Sources */,
+				30B64AA4EF28F8B38D47048A /* PlayerScreen.swift in Sources */,
+				E00D6AD53A1812062F46E5D7 /* PocketBoySkin.swift in Sources */,
+				3DFCCB6CC42D481182FADCC3 /* PocketColorSkin.swift in Sources */,
+				A78B6E593C2446DB43E47BE7 /* PocketPetSkin.swift in Sources */,
+				61F7BA7BC03BB632F2F11439 /* RetroDeckApp.swift in Sources */,
+				94424F73E9DB93F5530290FD /* SideASkin.swift in Sources */,
+				76515931A603CA9D2662D24F /* Skin.swift in Sources */,
+				AC06EF488FC097D36D29F494 /* SpinDiscSkin.swift in Sources */,
+				4695CED8D9BCB0E99B6E608F /* StreetBoxSkin.swift in Sources */,
+				C847CC177CA23E877C5FABCD /* Textures.swift in Sources */,
+				8C609024D83733E0D7467905 /* TipCards.swift in Sources */,
+				14620E3E1F519DDE4D368C67 /* WalkTapeSkin.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		353DBEBB084FB96DF025294E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				AD_HOC_CODE_SIGNING_ALLOWED = YES;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGNING_REQUIRED = NO;
+				CODE_SIGN_IDENTITY = "-";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = RetroDeck/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		997A31C219641C7464F25796 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				AD_HOC_CODE_SIGNING_ALLOWED = YES;
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGNING_REQUIRED = NO;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MARKETING_VERSION = 0.1.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.retrodeck.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		A401F4B5E21B22BF4D5A1D9F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				AD_HOC_CODE_SIGNING_ALLOWED = YES;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGNING_REQUIRED = NO;
+				CODE_SIGN_IDENTITY = "-";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = RetroDeck/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		AD64625A8FF3E249411AD819 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				AD_HOC_CODE_SIGNING_ALLOWED = YES;
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGNING_REQUIRED = NO;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = "";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MARKETING_VERSION = 0.1.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.retrodeck.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		35AA38E0AA99AD50840FA64A /* Build configuration list for PBXNativeTarget "RetroDeck" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				353DBEBB084FB96DF025294E /* Debug */,
+				A401F4B5E21B22BF4D5A1D9F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		59ABC0C236FA17DD586220EA /* Build configuration list for PBXProject "RetroDeck" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				997A31C219641C7464F25796 /* Debug */,
+				AD64625A8FF3E249411AD819 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 562C412BAB98559DDBDC45D9 /* Project object */;
+}
