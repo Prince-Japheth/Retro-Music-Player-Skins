@@ -360,7 +360,9 @@ private fun wtWidgetGeo(w: Float, h: Float): WidgetGeometry {
     val kx = tape.right + h * 0.12f
     val kw = w - kx - h * 0.1f
     val kh = (h * 0.78f) / 3.3f
-    val keys = List(3) { i -> Rect(kx, h * 0.11f + i * kh * 1.13f, kx + kw, h * 0.11f + i * kh * 1.13f + kh) }
+    // the first key's top lines up with the top of the cassette door
+    val doorTop = tape.top - tape.height * 0.07f
+    val keys = List(3) { i -> Rect(kx, doorTop + i * kh * 1.13f, kx + kw, doorTop + i * kh * 1.13f + kh) }
     return WidgetGeometry(tape, keys)
 }
 

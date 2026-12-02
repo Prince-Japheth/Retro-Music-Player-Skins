@@ -351,29 +351,82 @@ private func rasterText(_ s: String, x0: Int, y0: Int, grid: inout [[Bool]]) {
 
 // ------------------------------------------------------------------ widget: the egg on its side of the home screen
 
+/// The egg lying on its side in the widget (narrow end at the left, where the keychain ring hangs).
+private func petWidgetEgg(_ w: CGFloat, _ h: CGFloat) -> CGRect {
+    let eh = h * 0.84
+    let ew = min(eh * 1.6, w * 0.66)
+    return CGRect(x: h * 0.15, y: (h - eh) / 2, width: ew, height: eh)
+}
+
 let pocketPetWidget = SkinWidget(layout: { w, h in
+    let egg = petWidgetEgg(w, h)
     let gw = CGFloat(petGW), gh = CGFloat(petGH)
-    let lh = h * 0.62
-    let lw = min(lh * gw / gh, w * 0.6)
-    let lcd = CGRect(x: h * 0.16, y: (h - lw * gh / gw) / 2, width: lw, height: lw * gh / gw)
-    let bx = (lcd.maxX + w) / 2
-    let r = min(h * 0.12, (w - lcd.maxX) * 0.22)
-    return WidgetGeometry(screen: lcd, buttons: [rectAround(CGPoint(x: bx, y: h * 0.22), r), rectAround(CGPoint(x: bx, y: h * 0.5), r), rectAround(CGPoint(x: bx, y: h * 0.78), r)])
+    let lh = egg.height * 0.5
+    let lw = min(lh * gw / gh, egg.width * 0.62)
+    let lcd = CGRect(x: egg.minX + egg.width * 0.56 - lw / 2, y: egg.midY - lw * gh / gw / 2, width: lw, height: lw * gh / gw)
+    let free = w - egg.maxX
+    let bx = egg.maxX + free * 0.36
+    let r = min(h * 0.11, free * 0.2)
+    return WidgetGeometry(screen: lcd, buttons: [0.22, 0.5, 0.78].map { rectAround(CGPoint(x: bx, y: h * $0), r) })
 }) { s, f in
     let size = s.size
+    let h = size.height
     let body = petVariants.pick(variant: f.variant, custom: f.custom)
-    let shell = rrect(CGRect(origin: .zero, size: size), size.height * 0.45)
-    s.plastic(shell, base: body, light: 0.2, grain: 0.35)
-    s.clipPath(shell) { drawGlitter(s, CGRect(origin: .zero, size: size), body: body, count: 260, seed: 8) }
-    s.bevel(shell, width: 4, light: 0.5, dark: 0.4)
+    let playing = f.np.isPlaying
+
+    // glittery shell, flush with the iOS plate
+    let shell = beginShell(s, body.darken(0.32))
+    s.plastic(shell, base: body.darken(0.25), light: 0.12, grain: 0.5)
+    s.clipPath(shell) { drawGlitter(s, CGRect(origin: .zero, size: size), body: body, count: 420, seed: 3) }
+
+    // the egg, on its side
+    let E = petWidgetEgg(size.width, h)
+    let tall = CGRect(x: E.midX - E.height / 2, y: E.midY - E.width / 2, width: E.height, height: E.width)
+    let turn = CGAffineTransform(translationX: E.midX, y: E.midY).rotated(by: -.pi / 2).translatedBy(x: -E.midX, y: -E.midY)
+    let egg = eggPath(tall).applying(turn)
+
+    // keychain ring at the narrow end
+    let ringR = h * 0.07
+    let rc = CGPoint(x: E.minX - ringR * 0.55, y: E.midY)
+    s.drawCircle(RDColor.black.copy(alpha: 0.3), radius: ringR, center: rc + CGPoint(x: 2, y: 4), style: .stroke(width: h * 0.022))
+    s.drawCircle(.sweepGradient([RDColor(0xFFF2F2F5), RDColor(0xFF8A8D93), RDColor(0xFFF2F2F5), RDColor(0xFF6E7278), RDColor(0xFFF2F2F5)], center: rc), radius: ringR, center: rc, style: .stroke(width: h * 0.02))
+
+    s.dropShadow(egg, color: RDColor.black.copy(alpha: 0.5), blur: h * 0.05, dy: h * 0.03)
+    s.plastic(egg, base: body, light: 0.18, grain: 0.35)
+    s.clipPath(egg) {
+        drawGlitter(s, E, body: body, count: 260, seed: 7)
+        s.drawRect(.radialGradient([RDColor.white.copy(alpha: 0.25), .transparent], center: CGPoint(x: E.minX + E.width * 0.3, y: E.minY + E.height * 0.25), radius: E.width * 0.5), topLeft: E.topLeft, size: E.size)
+        s.drawRect(.radialGradient([.transparent, RDColor.black.copy(alpha: 0.28)], center: E.center, radius: E.width * 0.62), topLeft: E.topLeft, size: E.size)
+    }
+    s.bevel(egg, width: h * 0.02, light: 0.55, dark: 0.4)
+
+    // starry face around the screen
     let l = f.geo.screen
-    s.drawPath(rrect(l.inflate(size.height * 0.08), size.height * 0.12), color: RDColor(0xFFFFF4FA))
-    s.recess(rrect(l.inflate(4), 6), fill: RDColor(0xFF3C3C46), depth: 4)
+    let faceR = l.insetBy(dx: -l.width * 0.12, dy: -l.height * 0.17)
+    let face = rrect(faceR, faceR.height * 0.22)
+    s.drawPath(face, brush: .verticalGradient([RDColor(0xFFFFF4FA), RDColor(0xFFFCE3EF)], startY: faceR.minY, endY: faceR.maxY))
+    s.clipPath(face) {
+        var rnd = SeededRandom(4)
+        let cols = [RDColor(0xFFFF8CC0), RDColor(0xFF8AD7F0), RDColor(0xFFFFD447), RDColor(0xFFB99BFF)]
+        for it in 0..<18 {
+            let c = CGPoint(x: faceR.minX + CGFloat(rnd.nextFloat()) * faceR.width, y: faceR.minY + CGFloat(rnd.nextFloat()) * faceR.height)
+            let col = cols[it % 4].copy(alpha: 0.45)
+            if it % 2 == 0 { drawStar(s, c, radius: h * 0.035, color: col) } else { s.drawCircle(col, radius: h * 0.016, center: c) }
+        }
+    }
+    s.innerShadow(face, color: RDColor.black.copy(alpha: 0.25), blur: h * 0.015, dy: h * 0.008)
+    s.recess(rrect(l.inflate(h * 0.025), h * 0.035), fill: RDColor(0xFF3C3C46), depth: h * 0.012)
     s.translate(l.minX, l.minY) {
         s.drawIntoLcd(l.size) { drawPetLcd(s, np: f.np, pos: f.np.livePosition(), clock: nil, timeMs: f.timeMs, raw: f.rawArt ? f.np.art?.cgImage : nil) }
     }
+    // logo above the face
+    let logoY = faceR.minY - (faceR.minY - E.minY) * 0.3
+    s.text("Pocket Pet", faceR.midX, logoY, h * 0.075, RDColor.white.copy(alpha: 0.92), Faces.sansBlackItalic, .center, emboss: 1.2)
+    if playing { s.text("♪", faceR.midX + measureText("Pocket Pet", sizePx: h * 0.075, face: Faces.sansBlackItalic) / 2 + h * 0.03, logoY, h * 0.07, RDColor.white.copy(alpha: 0.85), Faces.sansBold) }
+
+    // yellow buttons on the shell
     for (i, b) in f.geo.buttons.enumerated() {
         s.domeButton(b.center, radius: b.width / 2 / 1.16, color: RDColor(0xFFFFD447), pressed: false, gloss: 0.6)
-        s.text(["◀", "▶❚❚", "▶"][i], b.maxX + size.height * 0.02, b.midY + size.height * 0.025, size.height * 0.07, body.darken(0.55), Faces.sansBold)
+        s.text(["PREV", "PLAY", "NEXT"][i], b.maxX + h * 0.035, b.midY + h * 0.022, h * 0.062, body.lighten(0.75), Faces.sansBlack, emboss: 1)
     }
 }

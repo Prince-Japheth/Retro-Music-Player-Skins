@@ -414,7 +414,7 @@ struct Txt: View {
     }
 
     var body: some View {
-        Text(text)
+        Text(plainSymbols(text))
             .font(.system(size: fontSize, weight: weight))
             .foregroundColor(color)
             .multilineTextAlignment(alignment)

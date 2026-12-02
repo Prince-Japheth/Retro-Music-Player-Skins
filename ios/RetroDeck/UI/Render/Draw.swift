@@ -278,7 +278,22 @@ enum Faces {
     static let cursive = RDFace.cursive
 }
 
+/// Symbols such as ▶ ◀ ⏮ ⏭ ⏏ ♥ default to emoji pictures on iOS. Android draws them as plain monochrome
+/// glyphs, so every string we draw asks for the text style (U+FE0E) after any emoji-capable symbol.
+func plainSymbols(_ s: String) -> String {
+    let scalars = Array(s.unicodeScalars)
+    var out = String.UnicodeScalarView()
+    for (i, u) in scalars.enumerated() {
+        if u.value == 0xFE0F { continue } // never the emoji style
+        out.append(u)
+        let next = i + 1 < scalars.count ? scalars[i + 1].value : 0
+        if u.value > 0x7F && u.properties.isEmoji && next != 0xFE0E { out.append(Unicode.Scalar(0xFE0E)!) }
+    }
+    return String(out)
+}
+
 func measureText(_ s: String, sizePx: CGFloat, face: RDFace = Faces.sansBold, spacing: CGFloat = 0) -> CGFloat {
+    let s = plainSymbols(s)
     let font = face.uiFont(size: sizePx)
     let attrs: [NSAttributedString.Key: Any] = [
         .font: font,
@@ -844,7 +859,7 @@ final class DrawScope {
         emboss: CGFloat = 0
     ) {
         guard !s.isEmpty, sizePx > 0.5 else { return }
-        var str = s
+        var str = plainSymbols(s)
         if maxWidth < .greatestFiniteMagnitude {
             if measureText(str, sizePx: sizePx, face: face, spacing: spacing) > maxWidth {
                 while !str.isEmpty && measureText("\(str)…", sizePx: sizePx, face: face, spacing: spacing) > maxWidth {

@@ -325,7 +325,7 @@ let streetBoxWidget = SkinWidget(layout: { w, h in
 }) { s, f in
     let size = s.size
     let body = sbVariants.pick(variant: f.variant, custom: f.custom)
-    let shell = rrect(CGRect(origin: .zero, size: size), size.height * 0.12)
+    let shell = beginShell(s, body.darken(0.1))
     s.plastic(shell, base: body, light: 0.1, grain: 0.8)
     s.drawPath(shell, brush: .linearGradient([chromeHi, RDColor(0xFF6E747C), chromeHi], start: .zero, end: CGPoint(x: size.width, y: size.height)), style: .stroke(width: 4))
     let spR = min(size.height * 0.34, size.width * 0.12)

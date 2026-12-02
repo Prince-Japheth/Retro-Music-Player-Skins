@@ -408,58 +408,83 @@ private func ejectIcon(_ scope: DrawScope, _ c: CGPoint, _ s: CGFloat, _ color: 
 // ------------------------------------------------------------------ widget: mini cassette player
 
 let walkTapeWidget = SkinWidget(layout: { w, h in
-    let th = h * 0.62
-    let tw = min(th * 1.58, w * 0.6)
-    // cassette sits high so the counter + tape-progress strip fits under the door
-    let tape = CGRect(x: h * 0.12, y: h * 0.08, width: tw, height: tw / 1.58)
-    let kx = tape.maxX + h * 0.12
-    let kw = w - kx - h * 0.1
-    let kh = (h * 0.78) / 3.3
-    let keys = (0..<3).map { i in CGRect(x: kx, y: h * 0.11 + CGFloat(i) * kh * 1.13, width: kw, height: kh) }
+    let m = h * 0.1
+    // the door runs the full height on the left; its top lines up with the tops of the keys
+    let doorH = h - 2 * m
+    let tapeH = doorH / 1.14
+    let door = CGRect(x: m, y: m, width: tapeH * 1.58 + tapeH * 0.14, height: doorH)
+    let tape = door.insetBy(dx: tapeH * 0.07, dy: tapeH * 0.07)
+    // REW / PLAY / FF stand side by side like a real Walkman's piano keys
+    let rx = door.maxX + h * 0.1
+    let rw = w - rx - m
+    let gap = rw * 0.045
+    let kw = (rw - 2 * gap) / 3
+    let keys = (0..<3).map { i in CGRect(x: rx + CGFloat(i) * (kw + gap), y: m, width: kw, height: doorH * 0.6) }
     return WidgetGeometry(screen: tape, buttons: keys)
 }) { s, f in
     let size = s.size
+    let h = size.height
     let body = wtVariants.pick(variant: f.variant, custom: f.custom)
-    let shell = rrect(CGRect(origin: .zero, size: size), size.height * 0.1)
+    let shell = beginShell(s, body.darken(0.2))
     s.brushedMetal(shell, tint: body, strength: 0.65)
-    s.drawPath(shell, brush: .linearGradient([RDColor.white.copy(alpha: 0.6), .transparent, RDColor.black.copy(alpha: 0.4)], start: .zero, end: CGPoint(x: size.width, y: size.height)), style: .stroke(width: 3))
+    s.drawPath(shell, brush: .linearGradient([RDColor.white.copy(alpha: 0.6), .transparent, RDColor.black.copy(alpha: 0.4)], start: .zero, end: CGPoint(x: size.width, y: h)), style: .stroke(width: 3))
+
+    // door: chrome frame + smoked window, left corners concentric with the widget's
     let tape = f.geo.screen
-    let door = tape.inflate(tape.height * 0.07)
-    s.drawPath(rrect(door.inflate(3), 6), brush: .linearGradient([.white, chrome, RDColor(0xFF8A9099)], start: door.topLeft, end: door.bottomRight))
-    s.translate(door.minX, door.minY) {
-        s.drawIntoLcd(door.size) {
-            drawDoor(s, tape: tape.translate(-door.minX, -door.minY), np: f.np, progress: CGFloat(f.np.progress()), t: f.t, raw: f.rawArt)
+    let door = tape.insetBy(dx: -tape.height * 0.07, dy: -tape.height * 0.07)
+    let left = (tl: true, tr: false, br: false, bl: true)
+    s.drawPath(concentricRect(door.inflate(3), in: size, corners: left, other: 6),
+               brush: .linearGradient([.white, chrome, RDColor(0xFF8A9099)], start: door.topLeft, end: door.bottomRight))
+    s.clipPath(concentricRect(door, in: size, corners: left, other: 3)) {
+        s.translate(door.minX, door.minY) {
+            s.drawIntoLcd(door.size) {
+                drawDoor(s, tape: tape.translate(-door.minX, -door.minY), np: f.np, progress: CGFloat(f.np.progress()), t: f.t, raw: f.rawArt)
+            }
         }
     }
-    let kb = CGRect(x: f.geo.buttons.first!.minX, y: f.geo.buttons.first!.minY,
-                    width: f.geo.buttons.last!.maxX - f.geo.buttons.first!.minX,
-                    height: f.geo.buttons.last!.maxY - f.geo.buttons.first!.minY).inflate(4)
+
+    // key bed + keys
+    let keys = f.geo.buttons
+    let kb = CGRect(x: keys[0].minX, y: keys[0].minY, width: keys[2].maxX - keys[0].minX, height: keys[0].height).inflate(4)
     s.drawPath(rrect(kb, 6), color: body.darken(0.55))
+    s.innerShadow(rrect(kb, 6), color: RDColor.black.copy(alpha: 0.7), blur: 4, dy: 2)
     let glyphs = ["◀◀", f.np.isPlaying ? "❚❚" : "▶", "▶▶"]
-    for (i, k) in f.geo.buttons.enumerated() {
-        s.pianoKey(k, face: i == 1 ? orange : chrome, pressed: false, depth: k.height * 0.16, latched: i == 1 && f.np.isPlaying)
-        s.text(glyphs[i], k.midX, k.midY + k.height * 0.08, k.height * 0.36, RDColor(0xFF1C2230), Faces.sansBlack, .center)
+    let captions = ["REW", "PLAY", "FF"]
+    for (i, k) in keys.enumerated() {
+        let latched = i == 1 && f.np.isPlaying
+        let depth = k.height * 0.16
+        s.pianoKey(k, face: i == 1 ? orange : chrome, pressed: false, depth: depth, latched: latched)
+        let cy = k.minY + (k.height - depth) / 2 + (latched ? depth * 0.55 : 0)
+        let gs = min(k.width * 0.36, k.height * 0.26)
+        s.text(glyphs[i], k.midX, cy + gs * 0.1, gs, RDColor(0xFF1C2230), Faces.sansBlack, .center)
+        s.text(captions[i], k.midX, cy + gs * 0.95, gs * 0.42, RDColor(0xFF1C2230).copy(alpha: 0.8), Faces.condensed, .center, spacing: 0.08)
     }
-    // counter + tape progress under the door
-    let pr = CGRect(x: door.minX, y: door.maxY + size.height * 0.05, width: door.width, height: size.height * 0.95 - (door.maxY + size.height * 0.05))
+
+    // counter + tape progress under the keys
+    let pr = CGRect(x: kb.minX + 4, y: kb.maxY + h * 0.07, width: kb.width - 8, height: (h - h * 0.1) - (kb.maxY + h * 0.07))
     if f.np.hasTrack && pr.height > 4 {
-        let pos = f.np.livePosition()
-        let ts = pr.height * 0.62
-        s.text(formatTime(pos), pr.minX, pr.maxY - pr.height * 0.18, ts, chrome, Faces.mono)
-        s.text(formatTime(f.np.durationMs), pr.maxX, pr.maxY - pr.height * 0.18, ts, chrome, Faces.mono, .right)
-        let bl = pr.minX + measureText("00:00", sizePx: ts, face: Faces.mono) + pr.height * 0.4
-        let br = pr.maxX - measureText("00:00", sizePx: ts, face: Faces.mono) - pr.height * 0.4
-        let groove = rrect(CGRect(x: bl, y: pr.midY - pr.height * 0.18, width: br - bl, height: pr.height * 0.36), pr.height * 0.18)
-        s.drawPath(groove, color: RDColor(0xFF0E0E10))
-        s.innerShadow(groove, blur: 3, dy: 2)
-        let fw = (br - bl) * CGFloat(f.np.progress())
-        if fw > 1 {
-            s.drawPath(rrect(CGRect(x: bl, y: pr.midY - pr.height * 0.14, width: fw, height: pr.height * 0.28), pr.height * 0.14),
-                       brush: .verticalGradient([orange.lighten(0.3), orange, orange.darken(0.3)], startY: pr.midY - pr.height * 0.14, endY: pr.midY + pr.height * 0.14))
+        let ts = min(pr.height * 0.62, pr.width * 0.12)
+        let l = formatTime(f.np.livePosition()), r = formatTime(f.np.durationMs)
+        let base = pr.midY + ts * 0.36
+        s.text(l, pr.minX, base, ts, chrome, Faces.mono)
+        s.text(r, pr.maxX, base, ts, chrome, Faces.mono, .right)
+        let bl = pr.minX + measureText(l, sizePx: ts, face: Faces.mono) + ts * 0.5
+        let br = pr.maxX - measureText(r, sizePx: ts, face: Faces.mono) - ts * 0.5
+        if br - bl > 6 {
+            let gh = ts * 0.5
+            let groove = rrect(CGRect(x: bl, y: pr.midY - gh / 2, width: br - bl, height: gh), gh / 2)
+            s.drawPath(groove, color: RDColor(0xFF0E0E10))
+            s.innerShadow(groove, blur: 3, dy: 2)
+            let fw = (br - bl) * CGFloat(f.np.progress())
+            if fw > 1 {
+                s.drawPath(rrect(CGRect(x: bl, y: pr.midY - gh * 0.38, width: fw, height: gh * 0.76), gh * 0.38),
+                           brush: .verticalGradient([orange.lighten(0.3), orange, orange.darken(0.3)], startY: pr.midY - gh * 0.38, endY: pr.midY + gh * 0.38))
+            }
         }
     }
-    // "playing" lamp
-    let lamp = CGPoint(x: door.maxX + (kb.minX - door.maxX) / 2, y: size.height * 0.5)
-    s.drawCircle(RDColor.black.copy(alpha: 0.5), radius: size.height * 0.03, center: lamp)
-    s.drawCircle(f.np.isPlaying ? RDColor(0xFFFF4B3A) : RDColor(0xFF4A1A16), radius: size.height * 0.022, center: lamp)
+    // "playing" lamp between the door and the keys
+    let lamp = CGPoint(x: door.maxX + (kb.minX - door.maxX) / 2, y: h * 0.5)
+    s.drawCircle(RDColor.black.copy(alpha: 0.5), radius: h * 0.03, center: lamp)
+    s.drawCircle(f.np.isPlaying ? RDColor(0xFFFF4B3A) : RDColor(0xFF4A1A16), radius: h * 0.022, center: lamp)
+    if f.np.isPlaying { s.glow(lamp, h * 0.07, RDColor(0xFFFF4B3A)) }
 }

@@ -50,6 +50,39 @@ enum SkinWidgets {
     }
 }
 
+// ------------------------------------------------------------------ the iOS widget plate
+
+/// iOS clips every widget to a plate with continuous ("squircle") corners. Measured on an iPhone 18 Pro medium
+/// widget: 28.5 pt radius on a 164.3 pt tall plate. Shells drawn with exactly this shape sit flush on the plate.
+let plateRadiusRatio: CGFloat = 28.5 / 164.33
+
+func plateRadius(_ size: CGSize) -> CGFloat { size.height * plateRadiusRatio }
+
+/// The widget's outer shell: the plate's own shape, so edges and highlights line up with it exactly.
+func plateShape(_ size: CGSize) -> Path {
+    Path(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: plateRadius(size), style: .continuous)
+}
+
+/// A shape inset from the plate whose corners near the plate's corners stay concentric with it
+/// (radius = plate radius - inset); `corners` picks which: tl, tr, br, bl.
+func concentricRect(_ r: CGRect, in size: CGSize, corners: (tl: Bool, tr: Bool, br: Bool, bl: Bool), other: CGFloat) -> Path {
+    func rad(_ near: Bool, _ dx: CGFloat, _ dy: CGFloat) -> CGFloat {
+        near ? max(other, plateRadius(size) - max(dx, dy)) : other
+    }
+    let tl = rad(corners.tl, r.minX, r.minY)
+    let tr = rad(corners.tr, size.width - r.maxX, r.minY)
+    let br = rad(corners.br, size.width - r.maxX, size.height - r.maxY)
+    let bl = rad(corners.bl, r.minX, size.height - r.maxY)
+    return Path(roundedRect: r, cornerRadii: RectangleCornerRadii(topLeading: tl, bottomLeading: bl, bottomTrailing: br, topTrailing: tr), style: .continuous)
+}
+
+/// Starts a widget: fills the whole bitmap with the shell's color first, so the plate never shows a dark
+/// sliver through anti-aliased edges, then returns the plate-shaped shell to paint.
+func beginShell(_ s: DrawScope, _ edge: RDColor) -> Path {
+    s.drawRect(edge)
+    return plateShape(s.size)
+}
+
 func rectAround(_ c: CGPoint, _ r: CGFloat) -> CGRect {
     CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)
 }
@@ -87,7 +120,7 @@ func drawHandheldWidget(
     lcd: (DrawScope) -> Void
 ) {
     let size = s.size
-    let shell = rrect(CGRect(origin: .zero, size: size), size.height * 0.16)
+    let shell = beginShell(s, body.darken(0.08))
     s.plastic(shell, base: body, light: 0.16, grain: 0.45, gloss: 0.14)
     let l = f.geo.screen
     let bz = CGRect(x: l.minX - l.width * 0.1, y: 0, width: l.width * 1.2, height: l.maxY + size.height * 0.08)

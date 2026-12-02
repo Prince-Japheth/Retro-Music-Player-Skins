@@ -801,6 +801,8 @@ let sideAWidget = SkinWidget(layout: { w, h in
     let x = saWidgetXf(s.size.width, s.size.height)
     let G = x.G
     let look = saLook(f.variant, custom: f.custom)
+    // the player lies on the same dark surface as in the app (on iOS the plate behind it would be bare black)
+    drawBackdrop(s)
     s.translate(x.cx - G.cw / 2, x.cy - G.ch / 2) {
         s.rotate(90, pivot: CGPoint(x: G.cw / 2, y: G.ch / 2)) {
             drawSaBody(s, G, look, playing: f.np.isPlaying)

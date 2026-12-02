@@ -334,7 +334,7 @@ let spinDiscWidget = SkinWidget(layout: { w, h in
 }) { s, f in
     let size = s.size
     let body = sdVariants.pick(variant: f.variant, custom: f.custom)
-    s.plastic(rrect(CGRect(origin: .zero, size: size), size.height * 0.18), base: body.darken(0.1), light: 0.14, grain: 0.4)
+    s.plastic(beginShell(s, body.darken(0.18)), base: body.darken(0.1), light: 0.14, grain: 0.4)
     let (lid, d) = sdWidgetLid(size.width, size.height)
     s.dropShadow(circlePath(lid, d / 2), blur: 6, dy: 3)
     s.spunMetal(lid, radius: d / 2, tint: body)

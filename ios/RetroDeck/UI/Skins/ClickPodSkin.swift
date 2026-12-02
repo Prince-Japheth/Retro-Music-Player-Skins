@@ -455,17 +455,20 @@ let clickPodWidget = SkinWidget(layout: { w, h in
 }) { s, f in
     let fin = podFinish(f.variant, custom: f.custom)
     let size = s.size
-    let shell = rrect(CGRect(origin: .zero, size: size), size.height * 0.14)
+    let shell = beginShell(s, fin.face.darken(0.12))
     s.plastic(shell, base: fin.face, light: 0.05, grain: 0.12, gloss: fin.dark ? 0.16 : 0.5)
     s.drawPath(shell, brush: .linearGradient([.white, RDColor(0xFF9AA0A6), .white, RDColor(0xFF7E848B)], start: .zero, end: CGPoint(x: size.width, y: size.height)), style: .stroke(width: size.height * 0.02))
     let sc = f.geo.screen
-    s.drawPath(rrect(sc.inflate(size.height * 0.03), 4), color: RDColor(0xFF0B0B0D))
-    s.translate(sc.minX, sc.minY) {
-        s.clipRect(0, 0, sc.width, sc.height) {
+    // the screen sits close to the widget's left corners, so its left corners follow the plate's curve
+    let left = (tl: true, tr: false, br: false, bl: true)
+    s.drawPath(concentricRect(sc.inflate(size.height * 0.03), in: size, corners: left, other: 4), color: RDColor(0xFF0B0B0D))
+    let glass = concentricRect(sc, in: size, corners: left, other: 0)
+    s.clipPath(glass) {
+        s.translate(sc.minX, sc.minY) {
             s.drawIntoLcd(sc.size) { drawPodLcd(s, np: f.np, pos: f.np.livePosition(), art: f.np.art?.cgImage, timeMs: f.timeMs, battery: f.battery) }
         }
     }
-    s.glassGlare(rrect(sc, 0), strength: 1)
+    s.glassGlare(glass, strength: 1)
     let b = f.geo.buttons
     let d = b[2].maxX - b[0].minX
     let wc = CGPoint(x: (b[0].minX + b[2].maxX) / 2, y: b[0].midY)
