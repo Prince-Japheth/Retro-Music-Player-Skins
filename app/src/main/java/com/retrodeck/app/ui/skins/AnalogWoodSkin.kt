@@ -178,7 +178,14 @@ private fun DrawScope.drawAwBody(L: AwLayout, fin: AwFinish, np: NowPlaying) {
     val tl = listOf("◀◀", "PLAY", "▶▶", "SHUFFLE", if (np.repeat == com.retrodeck.app.media.Repeat.One) "REPEAT 1" else "REPEAT", "SKINS")
     L.toggles.forEachIndexed { i, r ->
         text(tl[i], r.center.x, r.bottom + u * 0.035f, u * 0.022f, fin.ink, Faces.sansBold, Align.Center, spacing = 0.12f)
-        text("ON", r.center.x, r.top - u * 0.01f, u * 0.016f, fin.ink.copy(alpha = 0.6f), Faces.sansBold, Align.Center)
+        // only the latching switches get a status lamp, lit when that function is actually on
+        val on = when (i) { 1 -> np.isPlaying; 3 -> np.shuffle; 4 -> np.repeat != com.retrodeck.app.media.Repeat.Off; else -> null }
+        if (on != null) {
+            val lc = Offset(r.center.x, r.top - u * 0.02f)
+            drawCircle(Color.Black.copy(alpha = 0.45f), u * 0.009f, lc)
+            drawCircle(if (on) Color(0xFFFFB13B) else Color(0xFF4A3412), u * 0.0065f, lc)
+            if (on) glow(lc, u * 0.03f, Color(0xFFFFB13B))
+        }
     }
     text("ANALOG WOOD", L.dial.left, L.dial.top - u * 0.02f, u * 0.03f, fin.ink, Faces.serifBold, spacing = 0.25f)
     text("MODEL 74 · AM/FM STEREO RECEIVER", L.dial.right, L.dial.top - u * 0.02f, u * 0.02f, fin.ink.copy(alpha = 0.7f), Faces.sansBold, Align.Right, spacing = 0.12f)
@@ -222,10 +229,23 @@ private fun DrawScope.drawDial(np: NowPlaying, pos: Long, fin: AwFinish, timeMs:
     drawRect(Brush.verticalGradient(listOf(Color.Transparent, glowC.copy(alpha = 0.10f), Color.Transparent), 0f, size.height * 0.6f))
     // the album cover lit from behind the dial glass, in the backlight's color, fading into the dark
     np.art?.asImageBitmap()?.let { img ->
-        val side = size.height * 1.1f
-        val r = Rect(size.width * 0.6f - side / 2, size.height / 2 - side / 2, size.width * 0.6f + side / 2, size.height / 2 + side / 2)
-        if (raw) drawArtStyled(img, r, alpha = 0.85f) else drawArtStyled(img, r, alpha = 0.42f, filter = monoTint(glowC), blend = androidx.compose.ui.graphics.BlendMode.Screen)
-        drawRect(Brush.horizontalGradient(listOf(Color(0xFF05080A), Color.Transparent, Color.Transparent, Color(0xFF05080A)), r.left, r.right), r.topLeft, r.size)
+        // Stays inside the dial glass and melts into it on every side (soft round mask) — no hard square.
+        val side = size.height * 0.96f
+        val c = Offset(size.width * 0.6f, size.height / 2)
+        val r = Rect(c, side / 2)
+        val win = Rect(Offset.Zero, size)
+        clipRect(0f, 0f, size.width, size.height) {
+            drawContext.canvas.saveLayer(win, androidx.compose.ui.graphics.Paint())
+            if (raw) drawArtStyled(img, r, alpha = 0.9f) else drawArtStyled(img, r, alpha = 0.5f, filter = monoTint(glowC))
+            drawRect(
+                Brush.radialGradient(
+                    listOf(Color.Black, Color.Black, Color.Black.copy(alpha = if (raw) 0.7f else 0.45f), Color.Transparent),
+                    c, side * 0.52f,
+                ),
+                blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+            )
+            drawContext.canvas.restore()
+        }
     }
     val l = size.width * 0.1f
     val r = size.width * 0.95f

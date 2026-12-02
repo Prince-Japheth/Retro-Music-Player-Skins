@@ -23,6 +23,8 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // Signed with the local debug key so it can be installed for testing; use a real key for the Play Store.
             signingConfig = signingConfigs.getByName("debug")
+            // Don't embed git info in the APK (and don't read .git during builds).
+            vcsInfo.include = false
         }
     }
     compileOptions {
