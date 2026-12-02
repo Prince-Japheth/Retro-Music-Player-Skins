@@ -121,7 +121,8 @@ private fun saLook(variant: Int, custom: Color?): SaLook {
 }
 
 /** Device geometry in canvas px: body sits at [pad] inside a canvas of [cw] × [ch] (room for shadow and protruding parts). */
-private class SaGeo(val bw: Float, tall: Float = bw / ASPECT) {
+/** [compact] = the home-screen widget: a wider cassette window and a slimmer strip so the label reads at that size. */
+private class SaGeo(val bw: Float, tall: Float = bw / ASPECT, val compact: Boolean = false) {
     /** Natural body height; the real one ([bh]) may be taller to fill the screen. */
     val n = bw / ASPECT
     val bh = maxOf(tall, n)
@@ -137,7 +138,7 @@ private class SaGeo(val bw: Float, tall: Float = bw / ASPECT) {
     val body = r(0f, 0f, 1f, 1f)
     // the window shrink-wraps a real-proportioned cassette; spare height becomes a second grille below it
     val window: Rect = run {
-        val wl = x(0.075f); val wr = x(0.635f); val wt = y(0.19f)
+        val wl = x(if (compact) 0.05f else 0.075f); val wr = x(if (compact) 0.745f else 0.635f); val wt = y(0.19f)
         val cassH = (wr - wl - bw * 0.052f) * 1.94f
         Rect(wl, wt, wr, minOf(yb(0.87f), wt + cassH + bw * 0.044f))
     }
@@ -152,7 +153,7 @@ private class SaGeo(val bw: Float, tall: Float = bw / ASPECT) {
         List(6) { i -> val t = panel.top + bw * 0.03f + i * (k + gap); Rect(panel.center.x - k / 2, t, panel.center.x + k / 2, t + k) }
     }
     val speaker = Rect(x(0.80f), yb(0.84f), x(0.96f), yb(0.955f))
-    val strip = r(0.665f, 0.06f, 0.735f, 0.95f)
+    val strip = if (compact) r(0.762f, 0.06f, 0.80f, 0.95f) else r(0.665f, 0.06f, 0.735f, 0.95f)
     /** Knurled MODE cap sticking out of the top-left. */
     val cap = Rect(x(0.08f), y(0f) - bw * 0.05f, x(0.25f), y(0f) + bw * 0.012f)
     /** PLAY bar on the top edge. */
@@ -402,11 +403,11 @@ private fun DrawScope.drawSaBody(G: SaGeo, look: SaLook, playing: Boolean) {
     // engraved along the strip
     rotate(-90f, Offset(s.center.x, s.center.y)) {
         val tx = s.center.x
-        text("AUTO REVERSE  ·  2 HEAD  ·  STEREO", tx, s.center.y + bw * 0.011f, bw * 0.03f, Color(0xFF3A3E44), Faces.sansBold, Align.Center, spacing = 0.18f, emboss = 0.8f)
+        text("AUTO REVERSE  ·  2 HEAD  ·  STEREO", tx, s.center.y + bw * (if (G.compact) 0.008f else 0.011f), bw * (if (G.compact) 0.022f else 0.03f), Color(0xFF3A3E44), Faces.sansBold, Align.Center, spacing = 0.18f, emboss = 0.8f)
     }
 
     // ---- direction lamps (tape direction): ▲ forward lit while playing
-    val ax = G.x(0.778f)
+    val ax = G.x(if (G.compact) 0.89f else 0.778f)
     fun tri(c: Offset, up: Boolean, col: Color) = drawPath(Path().apply {
         val r = bw * 0.017f
         if (up) { moveTo(c.x, c.y - r); lineTo(c.x + r, c.y + r * 0.8f); lineTo(c.x - r, c.y + r * 0.8f) } else { moveTo(c.x, c.y + r); lineTo(c.x + r, c.y - r * 0.8f); lineTo(c.x - r, c.y - r * 0.8f) }
@@ -641,10 +642,10 @@ private fun DrawScope.drawSaCassette(G: SaGeo, np: NowPlaying, progress: Float, 
     drawLine(ruleCol, Offset(A.left - 1f, textTop), Offset(A.left - 1f, textBottom), 1f)
     val span = textBottom - textTop
     rotate(-90f, Offset(col1, textBottom)) {
-        text(if (np.hasTrack) np.title else "Mixtape Vol. 1", col1 + L.height * 0.005f, textBottom - A.width * 0.04f, A.width * 0.3f, pen, Faces.cursive, maxWidth = span * 0.98f)
+        text(if (np.hasTrack) np.title else "Mixtape Vol. 1", col1 + L.height * 0.005f, textBottom - A.width * 0.04f, A.width * (if (G.compact) 0.36f else 0.3f), pen, Faces.cursive, maxWidth = span * 0.98f)
     }
     rotate(-90f, Offset(col2, textBottom)) {
-        text(if (np.hasTrack) np.artist else "play something", col2 + L.height * 0.005f, textBottom - A.width * 0.04f, A.width * 0.22f, pen.copy(alpha = 0.85f), Faces.cursive, maxWidth = span * 0.98f)
+        text(if (np.hasTrack) np.artist else "play something", col2 + L.height * 0.005f, textBottom - A.width * 0.04f, A.width * (if (G.compact) 0.27f else 0.22f), pen.copy(alpha = 0.85f), Faces.cursive, maxWidth = span * 0.98f)
     }
     // side mark + type, top of the right column
     text("A", G.reelWin.center.x, L.top + L.height * 0.06f, L.width * 0.07f, Color(0xFF2B2B2B), Faces.sansBlack, Align.Center)
@@ -731,12 +732,14 @@ private class SaXf(val G: SaGeo, val cx: Float, val cy: Float) {
 }
 
 private fun saXf(w: Float, h: Float): SaXf {
-    // lying on its side: the body's width runs down the widget, and its length stretches to the full widget width
-    // (margins only leave room for the shadow and the cap / bar / wheel that stick out)
+    // lying on its side: the body's width runs down the widget and its length stretches across the full width.
+    // Only the volume wheel sticks out downward, so the top margin is a hairline and the bottom just fits the wheel.
+    val mTop = 0.01f
+    val mBot = 0.04f
     val m = 0.05f
-    val bw = min(h * 0.99f / (1f + 2 * m), w * 0.99f / (1f / ASPECT + 2 * m))
+    val bw = min(h / (1f + mTop + mBot), w * 0.99f / (1f / ASPECT + 2 * m))
     val tall = w * 0.99f - 2 * bw * m
-    return SaXf(SaGeo(bw, tall), w / 2, h / 2)
+    return SaXf(SaGeo(bw, tall, compact = true), w / 2, bw * (mTop + 0.5f))
 }
 
 private fun saWidgetGeo(w: Float, h: Float): WidgetGeometry {
