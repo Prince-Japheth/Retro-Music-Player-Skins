@@ -168,6 +168,8 @@ private struct ClickWheel: View {
     let onTouched: () -> Void
 
     @State private var pressedZone = -1
+    @State private var pressToken = 0
+    @State private var pressStart = Date.distantPast
     @State private var startZone = -1
     @State private var lastAngle: CGFloat? = nil
     @State private var acc: CGFloat = 0
@@ -200,6 +202,8 @@ private struct ClickWheel: View {
                             let z = zoneOf(value.location)
                             startZone = z
                             pressedZone = z
+                            pressToken += 1
+                            pressStart = Date()
                             lastAngle = angleOf(value.location)
                             acc = 0
                             scrolled = false
@@ -233,7 +237,10 @@ private struct ClickWheel: View {
                             default: break
                             }
                         }
-                        pressedZone = -1
+                        // keep a quick tap's pressed shading visible for a moment (a scroll already cleared it)
+                        if scrolled { pressedZone = -1 } else {
+                            PressVisual.release(startedAt: pressStart, token: pressToken, currentToken: { pressToken }) { pressedZone = -1 }
+                        }
                         startZone = -1
                         lastAngle = nil
                         acc = 0

@@ -22,6 +22,22 @@ enum Haptics {
     }
 }
 
+/// A quick tap goes down and up within a frame or two, so a pressed look that only lasts while the finger is
+/// down never gets drawn. Pressed visuals therefore stay on for at least this long; the action itself still
+/// fires immediately on release.
+enum PressVisual {
+    static let minimum: TimeInterval = 0.15
+
+    /// Runs `reset` once the press has been visible for `minimum`, unless a newer press (`token` changed) took over.
+    static func release(startedAt start: Date, token: Int, currentToken: @escaping () -> Int, reset: @escaping () -> Void) {
+        let rest = minimum - Date().timeIntervalSince(start)
+        if rest <= 0 { reset(); return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + rest) {
+            if currentToken() == token { reset() }
+        }
+    }
+}
+
 /// A pressable surface: reports press state for drawing, gives a physical haptic click on
 /// press and release, and fires `onClick` on release inside.
 struct Pressable: View {
@@ -31,12 +47,16 @@ struct Pressable: View {
     let draw: (DrawScope, Bool) -> Void
 
     @State private var pressed = false
+    /// What's drawn: true from touch-down until release, and for at least `PressVisual.minimum`.
+    @State private var lit = false
+    @State private var litToken = 0
+    @State private var pressStart = Date.distantPast
     @State private var longPressTriggered = false
     @State private var longPressTask: Task<Void, Never>? = nil
 
     var body: some View {
         PixelCanvas { scope in
-            draw(scope, pressed)
+            draw(scope, pressed || lit)
         }
         .contentShape(Rectangle())
         .gesture(
@@ -45,6 +65,9 @@ struct Pressable: View {
                     guard enabled else { return }
                     if !pressed {
                         pressed = true
+                        lit = true
+                        litToken += 1
+                        pressStart = Date()
                         longPressTriggered = false
                         Haptics.clickDown()
                         if let onLongPress {
@@ -70,6 +93,7 @@ struct Pressable: View {
                     }
                     let wasPressed = pressed
                     pressed = false
+                    PressVisual.release(startedAt: pressStart, token: litToken, currentToken: { litToken }) { lit = false }
                     Haptics.clickUp()
                     if wasPressed && !longPressTriggered {
                         onClick()
@@ -125,15 +149,20 @@ struct DPadControl: View {
     let onArm: (Int) -> Void
 
     @State private var pressedArm = -1
+    /// The arm drawn pressed: stays visible for at least `PressVisual.minimum` after a quick tap.
+    @State private var litArm = -1
+    @State private var litToken = 0
+    @State private var pressStart = Date.distantPast
 
     var body: some View {
         GeometryReader { geo in
             PixelCanvas { scope in
                 let r = CGRect(origin: .zero, size: scope.size)
+                let shown = pressedArm >= 0 ? pressedArm : litArm
                 if let painter {
-                    painter(scope, r, pressedArm)
+                    painter(scope, r, shown)
                 } else {
-                    scope.dpad(r, color: color, pressedArm: pressedArm)
+                    scope.dpad(r, color: color, pressedArm: shown)
                 }
             }
             .contentShape(Rectangle())
@@ -145,12 +174,16 @@ struct DPadControl: View {
                             let p = CGPoint(x: value.location.x * s, y: value.location.y * s)
                             let sz = CGSize(width: geo.size.width * s, height: geo.size.height * s)
                             pressedArm = dpadArmAt(p, size: sz)
+                            litArm = pressedArm
+                            litToken += 1
+                            pressStart = Date()
                             Haptics.clickDown()
                         }
                     }
                     .onEnded { value in
                         let arm = pressedArm
                         pressedArm = -1
+                        PressVisual.release(startedAt: pressStart, token: litToken, currentToken: { litToken }) { litArm = -1 }
                         Haptics.clickUp()
                         let inside = value.location.x >= -10 && value.location.y >= -10
                             && value.location.x <= geo.size.width + 10 && value.location.y <= geo.size.height + 10
