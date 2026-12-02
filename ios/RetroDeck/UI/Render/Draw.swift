@@ -303,25 +303,17 @@ final class DrawScope {
     // MARK: Primitives
 
     private func renderPath(_ path: Path, shading: GraphicsContext.Shading, style: DrawStyle, alpha: CGFloat, blend: RDBlendMode) {
-        let needLayer = (alpha < 0.999) || (blend != .srcOver)
-        if needLayer {
-            ctx.drawLayer { layer in
-                if alpha < 0.999 { layer.opacity = Double(alpha) }
-                if blend != .srcOver { layer.blendMode = blend.swiftUI }
-                switch style {
-                case .fill:
-                    layer.fill(path, with: shading)
-                case .stroke(let w, let cap, let join):
-                    layer.stroke(path, with: shading, style: StrokeStyle(lineWidth: w, lineCap: cap, lineJoin: join))
-                }
-            }
-        } else {
-            switch style {
-            case .fill:
-                ctx.fill(path, with: shading)
-            case .stroke(let w, let cap, let join):
-                ctx.stroke(path, with: shading, style: StrokeStyle(lineWidth: w, lineCap: cap, lineJoin: join))
-            }
+        // Opacity and blend mode must be set on the context that receives the paint (like an Android Paint's
+        // alpha / blend mode). Setting them inside a drawLayer only affects drawing within that empty layer,
+        // which composited the overlay textures as plain gray and washed out every textured body color.
+        var c = ctx
+        if alpha < 0.999 { c.opacity = Double(alpha) }
+        if blend != .srcOver { c.blendMode = blend.swiftUI }
+        switch style {
+        case .fill:
+            c.fill(path, with: shading)
+        case .stroke(let w, let cap, let join):
+            c.stroke(path, with: shading, style: StrokeStyle(lineWidth: w, lineCap: cap, lineJoin: join))
         }
     }
 
@@ -383,9 +375,13 @@ final class DrawScope {
         let bezier = UIBezierPath(arcCenter: CGPoint(x: cx, y: cy), radius: min(rx, ry), startAngle: startRad, endAngle: endRad, clockwise: sweepAngle >= 0)
         var p = Path()
         if useCenter {
-            p.move(to: CGPoint(x: cx, y: cy))
-            p.addPath(Path(bezier.cgPath))
-            p.closeSubpath()
+            // a pie wedge: center -> arc -> back to center. (Appending the arc as a separate path dropped the
+            // center point, leaving only a thin segment at the rim.) UIKit's clockwise is the inverse of CGPath's.
+            let wedge = CGMutablePath()
+            wedge.move(to: CGPoint(x: cx, y: cy))
+            wedge.addArc(center: CGPoint(x: cx, y: cy), radius: min(rx, ry), startAngle: startRad, endAngle: endRad, clockwise: sweepAngle < 0)
+            wedge.closeSubpath()
+            p = Path(wedge)
         } else {
             p = Path(bezier.cgPath)
         }
@@ -436,9 +432,11 @@ final class DrawScope {
 
         let needLayer = (alpha < 0.999) || (colorFilter != nil) || (blendMode != .srcOver)
         if needLayer {
-            ctx.drawLayer { layer in
-                if alpha < 0.999 { layer.opacity = Double(alpha) }
-                if blendMode != .srcOver { layer.blendMode = blendMode.swiftUI }
+            // the layer (with its color filter) is composited onto the canvas with this opacity / blend mode
+            var outer = ctx
+            if alpha < 0.999 { outer.opacity = Double(alpha) }
+            if blendMode != .srcOver { outer.blendMode = blendMode.swiftUI }
+            outer.drawLayer { layer in
                 if case .colorMatrix(let m) = colorFilter, m.count == 20 {
                     var cm = ColorMatrix()
                     cm.r1 = m[0]; cm.r2 = m[1]; cm.r3 = m[2]; cm.r4 = m[3]; cm.r5 = m[4] / 255.0
@@ -517,7 +515,7 @@ final class DrawScope {
 
     func dropShadow(_ shape: Path, color: RDColor = RDColor.black.copy(alpha: 0.45), blur: CGFloat, dx: CGFloat = 0, dy: CGFloat = 0) {
         ctx.drawLayer { layer in
-            layer.addFilter(.shadow(color: color.swiftUI, radius: max(0, blur * 0.5), x: dx, y: dy, options: .shadowOnly))
+            layer.addFilter(.shadow(color: color.swiftUI, radius: max(0, blur * 1.1), x: dx, y: dy, options: .shadowOnly))
             layer.fill(shape, with: .color(.white))
         }
     }
@@ -528,7 +526,7 @@ final class DrawScope {
             var ring = Path()
             ring.addRect(CGRect(x: -size.width, y: -size.height, width: size.width * 3, height: size.height * 3))
             ring.addPath(shape)
-            layer.addFilter(.shadow(color: color.swiftUI, radius: max(0, blur * 0.5), x: dx, y: dy, options: .shadowOnly))
+            layer.addFilter(.shadow(color: color.swiftUI, radius: max(0, blur * 1.1), x: dx, y: dy, options: .shadowOnly))
             layer.fill(ring, with: .color(.white), style: FillStyle(eoFill: true))
         }
     }
@@ -909,18 +907,29 @@ func dpadArmAt(_ local: CGPoint, size: CGSize) -> Int {
 struct PixelCanvas: View {
     let draw: (DrawScope) -> Void
 
+    /// Android canvases don't clip: shadows, glows and button edges spill past their bounds.
+    /// SwiftUI's Canvas does clip, so it's drawn into a larger layer (this many points of overflow on
+    /// every side) while layout and hit-testing keep the original frame.
+    static let overflow: CGFloat = 48
+
     init(_ draw: @escaping (DrawScope) -> Void) {
         self.draw = draw
     }
 
     var body: some View {
-        Canvas { ctx, ptSize in
-            let s = rdDisplayScale
-            var scaledCtx = ctx
-            scaledCtx.scaleBy(x: 1.0 / s, y: 1.0 / s)
-            let scope = DrawScope(ctx: scaledCtx, size: CGSize(width: ptSize.width * s, height: ptSize.height * s))
-            draw(scope)
-        }
+        Color.clear.overlay(
+            Canvas { ctx, ptSize in
+                let s = rdDisplayScale
+                let m = PixelCanvas.overflow
+                var scaledCtx = ctx
+                scaledCtx.translateBy(x: m, y: m)
+                scaledCtx.scaleBy(x: 1.0 / s, y: 1.0 / s)
+                let inner = CGSize(width: max(0, ptSize.width - 2 * m) * s, height: max(0, ptSize.height - 2 * m) * s)
+                draw(DrawScope(ctx: scaledCtx, size: inner))
+            }
+            .padding(-PixelCanvas.overflow)
+            .allowsHitTesting(false)
+        )
     }
 }
 
