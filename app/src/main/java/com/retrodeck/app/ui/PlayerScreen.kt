@@ -396,6 +396,7 @@ private fun SkinPicker(
 ) {
     var editing by remember { mutableStateOf<String?>(null) }
     val artImg = remember(art) { art?.asImageBitmap() }
+    val flags by SkinPrefs.flags.collectAsState()
     Box(
         Modifier
             .fillMaxSize()
@@ -475,6 +476,24 @@ private fun SkinPicker(
                             ) {
                                 Box(Modifier.size(14.dp).clip(CircleShape).background(custom ?: Color(0xFF22242A)), contentAlignment = Alignment.Center) {
                                     if (custom == null) Txt("+", TextStyle(color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Black))
+                                }
+                            }
+                        }
+                        // body size choice (only the upright cassette player has one)
+                        if (s.id == "sidea") {
+                            val classic = "sa_full" !in flags
+                            Row(
+                                Modifier.padding(top = 10.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF15161A)).padding(3.dp),
+                                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                            ) {
+                                listOf("Classic" to true, "Full height" to false).forEach { (label, isClassic) ->
+                                    val on = classic == isClassic
+                                    Box(
+                                        Modifier.clip(RoundedCornerShape(8.dp))
+                                            .background(if (on) Color(0xFFFF5A36) else Color.Transparent)
+                                            .clickable { SkinPrefs.setFlag("sa_full", !isClassic) }
+                                            .padding(horizontal = 9.dp, vertical = 5.dp),
+                                    ) { Txt(label, TextStyle(color = if (on) Color.White else Color(0xFF8E93A0), fontSize = 11.sp, fontWeight = FontWeight.Bold)) }
                                 }
                             }
                         }

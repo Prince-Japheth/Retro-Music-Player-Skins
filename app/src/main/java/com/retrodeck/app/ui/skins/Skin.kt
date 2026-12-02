@@ -138,6 +138,7 @@ object SkinCatalog {
             PocketBoySkin,
             ClickPodSkin,
             WalkTapeSkin,
+            SideASkin,
             PocketPetSkin,
             SpinDiscSkin,
             StreetBoxSkin,
