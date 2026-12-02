@@ -5,7 +5,7 @@ import WidgetKit
 /// In the extension the intents do nothing themselves: being AudioPlaybackIntents that also exist in the app,
 /// iOS runs them in the app's process, where `WidgetActionHandler` controls the player.
 enum WidgetActionHandler {
-    @MainActor static func perform(_ action: WidgetAction) {}
+    @MainActor static func perform(_ action: WidgetAction) async {}
 }
 
 struct DeckEntry: TimelineEntry {

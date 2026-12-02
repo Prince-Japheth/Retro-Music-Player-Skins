@@ -5,13 +5,16 @@ import WidgetKit
 
 /// Runs the widget's button intents inside the app (the extension has its own no-op version).
 enum WidgetActionHandler {
-    @MainActor static func perform(_ action: WidgetAction) {
+    @MainActor static func perform(_ action: WidgetAction) async {
         switch action {
         case .previous: PlayerRepository.shared.previous()
         case .playPause: PlayerRepository.shared.playPause()
         case .next: PlayerRepository.shared.next()
         }
-        WidgetSync.shared.refreshSoon()
+        // iOS suspends the app again as soon as the intent returns, so redraw the widget before returning
+        // (after a moment for the player to report its new state).
+        try? await Task.sleep(nanoseconds: 450_000_000)
+        WidgetSync.shared.render(force: true)
     }
 }
 
