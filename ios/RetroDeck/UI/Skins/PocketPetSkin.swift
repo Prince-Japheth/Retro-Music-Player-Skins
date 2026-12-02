@@ -348,3 +348,32 @@ private func rasterText(_ s: String, x0: Int, y0: Int, grid: inout [[Bool]]) {
     }
 }
 
+
+// ------------------------------------------------------------------ widget: the egg on its side of the home screen
+
+let pocketPetWidget = SkinWidget(layout: { w, h in
+    let gw = CGFloat(petGW), gh = CGFloat(petGH)
+    let lh = h * 0.62
+    let lw = min(lh * gw / gh, w * 0.6)
+    let lcd = CGRect(x: h * 0.16, y: (h - lw * gh / gw) / 2, width: lw, height: lw * gh / gw)
+    let bx = (lcd.maxX + w) / 2
+    let r = min(h * 0.12, (w - lcd.maxX) * 0.22)
+    return WidgetGeometry(screen: lcd, buttons: [rectAround(CGPoint(x: bx, y: h * 0.22), r), rectAround(CGPoint(x: bx, y: h * 0.5), r), rectAround(CGPoint(x: bx, y: h * 0.78), r)])
+}) { s, f in
+    let size = s.size
+    let body = petVariants.pick(variant: f.variant, custom: f.custom)
+    let shell = rrect(CGRect(origin: .zero, size: size), size.height * 0.45)
+    s.plastic(shell, base: body, light: 0.2, grain: 0.35)
+    s.clipPath(shell) { drawGlitter(s, CGRect(origin: .zero, size: size), body: body, count: 260, seed: 8) }
+    s.bevel(shell, width: 4, light: 0.5, dark: 0.4)
+    let l = f.geo.screen
+    s.drawPath(rrect(l.inflate(size.height * 0.08), size.height * 0.12), color: RDColor(0xFFFFF4FA))
+    s.recess(rrect(l.inflate(4), 6), fill: RDColor(0xFF3C3C46), depth: 4)
+    s.translate(l.minX, l.minY) {
+        s.drawIntoLcd(l.size) { drawPetLcd(s, np: f.np, pos: f.np.livePosition(), clock: nil, timeMs: f.timeMs, raw: f.rawArt ? f.np.art?.cgImage : nil) }
+    }
+    for (i, b) in f.geo.buttons.enumerated() {
+        s.domeButton(b.center, radius: b.width / 2 / 1.16, color: RDColor(0xFFFFD447), pressed: false, gloss: 0.6)
+        s.text(["◀", "▶❚❚", "▶"][i], b.maxX + size.height * 0.02, b.midY + size.height * 0.025, size.height * 0.07, body.darken(0.55), Faces.sansBold)
+    }
+}

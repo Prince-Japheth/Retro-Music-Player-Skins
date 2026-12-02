@@ -363,3 +363,34 @@ private func drawVu(_ scope: DrawScope, label: String, clock: MusicSnapshot?, ba
     scope.glassGlare(rrect(CGRect(origin: .zero, size: scope.size), 0), strength: 1)
 }
 
+
+// ------------------------------------------------------------------ widget: slim receiver strip
+
+let analogWoodWidget = SkinWidget(layout: { w, h in
+    let cheek = w * 0.05
+    let dial = CGRect(x: cheek + w * 0.03, y: h * 0.1, width: w - 2 * (cheek + w * 0.03), height: h * 0.45)
+    let tw = h * 0.13
+    return WidgetGeometry(screen: dial, buttons: (0..<3).map { i in rectAround(CGPoint(x: w * (0.38 + CGFloat(i) * 0.12), y: h * 0.77), tw) })
+}) { s, f in
+    let size = s.size
+    let fin = awFinish(f.variant, custom: f.custom)
+    let cheek = size.width * 0.05
+    drawWood(s, CGRect(x: 0, y: 0, width: cheek, height: size.height))
+    drawWood(s, CGRect(x: size.width - cheek, y: 0, width: cheek, height: size.height))
+    s.brushedMetal(rrect(CGRect(x: cheek, y: 0, width: size.width - 2 * cheek, height: size.height), 0), tint: fin.plate, strength: 0.5)
+    let d = f.geo.screen
+    s.recess(rrect(d.inflate(3), 3), fill: .black, depth: 3)
+    s.translate(d.minX, d.minY) { s.drawIntoLcd(d.size) { drawDial(s, np: f.np, pos: f.np.livePosition(), fin: fin, timeMs: f.timeMs, raw: f.rawArt) } }
+    s.knob(CGPoint(x: size.width * 0.17, y: size.height * 0.77), radius: size.height * 0.15, rotation: 0, cap: fin.plate.lighten(0.3))
+    s.knob(CGPoint(x: size.width * 0.83, y: size.height * 0.77), radius: size.height * 0.15, rotation: 30, cap: fin.plate.lighten(0.3))
+    let labels = ["◀◀", f.np.isPlaying ? "PAUSE" : "PLAY", "▶▶"]
+    for (i, r) in f.geo.buttons.enumerated() {
+        let c = r.center
+        let w = r.width
+        s.drawCircle(.radialGradient([RDColor(0xFFF4F4F4), RDColor(0xFF8C8C90)], center: c, radius: w * 0.4), radius: w * 0.3, center: c)
+        let tip = CGPoint(x: c.x, y: c.y + (i == 1 && f.np.isPlaying ? -w * 0.35 : w * 0.35))
+        s.drawLine(RDColor(0xFFDCDCDC), start: c, end: tip, strokeWidth: w * 0.13, cap: .round)
+        s.drawCircle(.white, radius: w * 0.1, center: tip)
+        s.text(labels[i], c.x, r.maxY + size.height * 0.08, size.height * 0.06, fin.ink, Faces.sansBold, .center)
+    }
+}

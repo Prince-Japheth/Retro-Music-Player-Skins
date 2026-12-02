@@ -242,7 +242,7 @@ private func drawWoofer(_ scope: DrawScope, beat: CGFloat, energy: CGFloat) {
     if energy > 0 { scope.drawCircle(RDColor.white.copy(alpha: beat * 0.12), radius: r, center: c) }
 }
 
-private func drawVfd(_ scope: DrawScope, np: NowPlaying, pos: Int64, clock: MusicSnapshot?, timeMs: Int64) {
+private func drawVfd(_ scope: DrawScope, np: NowPlaying, pos: Int64, clock: MusicSnapshot?, timeMs: Int64, compact: Bool = false) {
     scope.drawRect(RDColor(0xFF040708))
     scope.drawRect(.verticalGradient([RDColor(0xFF0B1A1C), RDColor(0xFF030506)], startY: 0, endY: scope.size.height))
     let px = scope.size.height / 30.0
@@ -261,10 +261,11 @@ private func drawVfd(_ scope: DrawScope, np: NowPlaying, pos: Int64, clock: Musi
     let t = String(format: "%d:%02d", pos / 60000, (pos / 1000) % 60)
     let sp = px * 0.7
     let y = scope.size.height - px * 6.5
-    let state = np.isPlaying ? "TAPE >" : "TAPE ||"
+    // the small widget display uses short labels so they never collide; the app keeps the full ones
+    let state = compact ? (np.isPlaying ? ">" : "||") : (np.isPlaying ? "TAPE >" : "TAPE ||")
     var modeParts: [String] = []
-    if np.shuffle { modeParts.append("SHUF") }
-    if np.repeatMode == .one { modeParts.append("RPT1") } else if np.repeatMode == .all { modeParts.append("RPT") }
+    if np.shuffle { modeParts.append(compact ? "S" : "SHUF") }
+    if np.repeatMode == .one { modeParts.append(compact ? "R1" : "RPT1") } else if np.repeatMode == .all { modeParts.append(compact ? "R" : "RPT") }
     let modes = modeParts.joined(separator: " ")
 
     let left = scope.size.width * 0.02
@@ -310,3 +311,34 @@ private func drawVfd(_ scope: DrawScope, np: NowPlaying, pos: Int64, clock: Musi
     scope.glassGlare(rrect(CGRect(origin: .zero, size: scope.size), 0), strength: 1.2)
 }
 
+
+// ------------------------------------------------------------------ widget: mini boombox
+
+let streetBoxWidget = SkinWidget(layout: { w, h in
+    let spR = min(h * 0.34, w * 0.12)
+    let cl = spR * 2 + h * 0.14
+    let cr = w - spR * 2 - h * 0.14
+    let display = CGRect(x: cl, y: h * 0.1, width: cr - cl, height: h * 0.42)
+    let kw = (cr - cl - 8) / 3
+    let keys = (0..<3).map { i in CGRect(x: cl + CGFloat(i) * (kw + 4), y: h * 0.62, width: kw, height: h * 0.28) }
+    return WidgetGeometry(screen: display, buttons: keys)
+}) { s, f in
+    let size = s.size
+    let body = sbVariants.pick(variant: f.variant, custom: f.custom)
+    let shell = rrect(CGRect(origin: .zero, size: size), size.height * 0.12)
+    s.plastic(shell, base: body, light: 0.1, grain: 0.8)
+    s.drawPath(shell, brush: .linearGradient([chromeHi, RDColor(0xFF6E747C), chromeHi], start: .zero, end: CGPoint(x: size.width, y: size.height)), style: .stroke(width: 4))
+    let spR = min(size.height * 0.34, size.width * 0.12)
+    for c in [CGPoint(x: size.height * 0.07 + spR, y: size.height / 2), CGPoint(x: size.width - size.height * 0.07 - spR, y: size.height / 2)] {
+        s.drawCircle(.sweepGradient([chromeHi, RDColor(0xFF6E747C), .white, RDColor(0xFF6E747C), chromeHi], center: c), radius: spR * 1.06, center: c)
+        s.translate(c.x - spR, c.y - spR) { s.drawIntoLcd(CGSize(width: spR * 2, height: spR * 2)) { drawWoofer(s, beat: 0, energy: 0) } }
+    }
+    let d = f.geo.screen
+    s.recess(rrect(d.inflate(3), 4), fill: .black, depth: 3)
+    s.translate(d.minX, d.minY) { s.drawIntoLcd(d.size) { drawVfd(s, np: f.np, pos: f.np.livePosition(), clock: nil, timeMs: f.timeMs, compact: true) } }
+    let glyphs = ["◀◀", f.np.isPlaying ? "❚❚" : "▶", "▶▶"]
+    for (i, k) in f.geo.buttons.enumerated() {
+        s.pianoKey(k, face: i == 1 ? sbRed : chromeHi, pressed: false, depth: k.height * 0.16, latched: i == 1 && f.np.isPlaying)
+        s.text(glyphs[i], k.midX, k.midY + k.height * 0.05, k.height * 0.36, i == 1 ? .white : RDColor(0xFF1B1C1F), Faces.sansBlack, .center)
+    }
+}

@@ -127,7 +127,7 @@ private struct SpinDiscDevice: View {
             .at(L.lcd)
             .allowsHitTesting(false)
 
-            let glyphs = ["⏮", "■", np.isPlaying ? "❚❚" : "▶", "⏭"]
+            let glyphs = ["⏮\u{FE0E}", "■", np.isPlaying ? "❚❚" : "▶\u{FE0E}", "⏭\u{FE0E}"]
             let acts: [() -> Void] = [{ env.actions.previous() }, { env.actions.stop() }, { env.actions.playPause() }, { env.actions.next() }]
             ForEach(0..<4, id: \.self) { i in
                 DomeButton(
@@ -314,3 +314,44 @@ private func drawSdSegments(_ scope: DrawScope, np: NowPlaying, pos: Int64, hold
     scope.text("\(battery.percent)%", bx + h * 0.45, h * 0.25, h * 0.15, sdAmberInk, Faces.sansBlack)
 }
 
+
+// ------------------------------------------------------------------ widget
+
+/// Lid center and diameter on the widget (shared by layout and painter).
+private func sdWidgetLid(_ w: CGFloat, _ h: CGFloat) -> (CGPoint, CGFloat) {
+    let d = min(h * 0.86, w * 0.48)
+    return (CGPoint(x: h * 0.07 + d / 2, y: h / 2), d)
+}
+
+let spinDiscWidget = SkinWidget(layout: { w, h in
+    let (lid, d) = sdWidgetLid(w, h)
+    let px = lid.x + d / 2 + h * 0.1
+    let pw = w - px - h * 0.08
+    let lcd = CGRect(x: px, y: h * 0.1, width: pw, height: h * 0.38)
+    let kr = max(4, min(pw / 6.2, h * 0.16))
+    let ky = h * 0.74
+    return WidgetGeometry(screen: lcd, buttons: (0..<3).map { i in rectAround(CGPoint(x: px + pw * (0.17 + CGFloat(i) * 0.33), y: ky), kr * (i == 1 ? 1.2 : 1)) })
+}) { s, f in
+    let size = s.size
+    let body = sdVariants.pick(variant: f.variant, custom: f.custom)
+    s.plastic(rrect(CGRect(origin: .zero, size: size), size.height * 0.18), base: body.darken(0.1), light: 0.14, grain: 0.4)
+    let (lid, d) = sdWidgetLid(size.width, size.height)
+    s.dropShadow(circlePath(lid, d / 2), blur: 6, dy: 3)
+    s.spunMetal(lid, radius: d / 2, tint: body)
+    let wr = d * 0.33
+    s.translate(lid.x - wr, lid.y - wr) {
+        s.drawIntoLcd(CGSize(width: wr * 2, height: wr * 2)) { drawDiscWindow(s, np: f.np, art: f.np.art?.cgImage, t: f.t, raw: f.rawArt) }
+    }
+    let l = f.geo.screen
+    s.recess(rrect(l.inflate(4), 6), fill: RDColor(0xFF2A2D33), depth: 4)
+    s.translate(l.minX, l.minY) {
+        s.drawIntoLcd(l.size) { drawSdLcd(s, np: f.np, pos: f.np.livePosition(), hold: false, battery: f.battery, timeMs: f.timeMs) }
+    }
+    // \u{FE0E} = text style, otherwise iOS draws these as emoji tiles
+    let glyphs = ["⏮\u{FE0E}", f.np.isPlaying ? "❚❚" : "▶\u{FE0E}", "⏭\u{FE0E}"]
+    for (i, b) in f.geo.buttons.enumerated() {
+        let r = b.width / 2 / 1.16
+        s.domeButton(b.center, radius: r, color: i == 1 ? RDColor(0xFF2B8FD6) : body.darken(0.12), pressed: false, gloss: 0.35)
+        s.text(glyphs[i], b.midX, b.midY + r * 0.22, r * 0.62, i == 1 ? .white : RDColor(0xFF2A2E35), Faces.sansBold, .center)
+    }
+}

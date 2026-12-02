@@ -461,3 +461,14 @@ private func drawPocketColorLcd(_ scope: DrawScope, np: NowPlaying, pos: Int64, 
     scope.drawRect(.radialGradient([.transparent, RDColor.black.copy(alpha: 0.18)], center: scope.center, radius: scope.size.maxDimension * 0.75))
 }
 
+
+// ------------------------------------------------------------------ widget
+
+let pocketColorWidget = SkinWidget(layout: handheldWidgetGeo) { s, f in
+    let body = pcVariants.pick(variant: f.variant, custom: f.custom)
+    let art = f.np.art.flatMap { ArtCache.shared.pixelate($0, size: 56, levels: 5).cgImage }
+        ?? pixelPlaceholder(seed: f.np.album.isEmpty ? f.np.title : f.np.album, n: 28)
+    drawHandheldWidget(s, f, body: body, bezel: isBlossom(body) ? blossomFrame : bezelColor, buttonColor: buttonsFor(body), dpadColor: buttonsFor(body), ink: isBlossom(body) ? mauve : body.darken(0.5)) { s in
+        drawPocketColorLcd(s, np: f.np, pos: f.np.livePosition(), art: art, timeMs: f.timeMs, raw: f.rawArt ? f.np.art?.cgImage : nil)
+    }
+}

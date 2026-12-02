@@ -475,3 +475,90 @@ private func drawClassified(_ scope: DrawScope, label: String, red: Bool, presse
     }
 }
 
+
+// ------------------------------------------------------------------ widget: a clipped front page
+
+let dailySpinWidget = SkinWidget(layout: { w, h in
+    let bh = h * 0.22
+    let gap = w * 0.02
+    let bw = (w * 0.9 - gap * 2) / 3
+    let stamps = (0..<3).map { i in CGRect(x: w * 0.05 + CGFloat(i) * (bw + gap), y: h - bh - h * 0.07, width: bw, height: bh) }
+    // leaves a strip above the stamps for the reading-time (progress) line
+    return WidgetGeometry(screen: CGRect(x: w * 0.05, y: h * 0.06, width: w * 0.9, height: stamps[0].minY - h * 0.12 - h * 0.06), buttons: stamps)
+}) { s, f in
+    let paper = dsVariants.pick(variant: f.variant, custom: f.custom)
+    drawPaper(s, paper: paper, fold: nil)
+    let np = f.np
+    let sc = f.geo.screen
+    let u = s.size.height
+    s.text("The Daily Spin", sc.midX, sc.minY + u * 0.11, u * 0.11, dsInk, Faces.serifBold, .center)
+    dsRule(s, sc.minX, sc.maxX, sc.minY + u * 0.14, 2)
+    let side = sc.maxY - (sc.minY + u * 0.17)
+    let photo = CGRect(x: sc.minX, y: sc.minY + u * 0.17, width: side, height: side)
+    if f.rawArt, let art = np.art?.cgImage {
+        s.drawArtStyled(art, photo)
+        s.drawRect(dsInk, topLeft: photo.topLeft, size: photo.size, style: .stroke(width: 1.5))
+    } else {
+        let grid: [Float] = np.art.map { ArtCache.shared.luminanceGrid($0, cols: 30, rows: 30) } ?? pixelRecord(n: 30, seed: np.title)
+        drawHalftone(s, grid: grid, n: 30, r: photo)
+    }
+    let tc = CGRect(x: photo.maxX + u * 0.04, y: photo.minY, width: sc.maxX - (photo.maxX + u * 0.04), height: sc.maxY - photo.minY)
+    // Headline: drop "(feat. …)" (the byline names everyone) and shrink to fit one line; if it still doesn't
+    // fit, wrap onto more lines. Never cut off.
+    let t: String = np.hasTrack
+        ? np.title.replacingOccurrences(of: "\\s*[\\(\\[](feat\\.?|ft\\.?|featuring|with)\\s[^)\\]]*[\\)\\]]", with: "", options: [.regularExpression, .caseInsensitive]).uppercased()
+        : "PRESSES IDLE"
+    var hs = u * 0.085
+    while hs > u * 0.052 && measureText(t, sizePx: hs, face: Faces.serifBold) > tc.width { hs *= 0.94 }
+    let headLines = wrapText(t, width: tc.width, size: hs, face: Faces.serifBold)
+    for (k, l) in headLines.enumerated() { s.text(l, tc.minX, tc.minY + hs + CGFloat(k) * hs * 1.02, hs, dsInk, Faces.serifBold) }
+    var y = tc.minY + hs * (1.12 + CGFloat(headLines.count - 1) * 1.02) + u * 0.045
+    s.text(np.hasTrack ? "By \(np.artist)" : "Play a song on Spotify", tc.minX, y + u * 0.02, u * 0.05, dsInk, Faces.serifItalic, maxWidth: tc.width)
+    y += u * 0.06
+    dsRule(s, tc.minX, tc.maxX, y, 1)
+    y += u * 0.015
+    // the empty column carries the lyrics (line being sung marked), or the story when there are none
+    if np.hasTrack {
+        let ly = f.lyrics
+        let ls = u * 0.048
+        let ours = ly.key == LyricsRepository.keyOf(title: np.title, artist: np.artist)
+        if ours && !ly.lines.isEmpty {
+            let lines = ly.lines
+            let cur = ly.currentIndex(posMs: np.livePosition() + 300, durationMs: np.durationMs)
+            let indent = ls * 0.9
+            // past the last sung line (outro): keep showing the final line rather than going blank
+            var i = lines[min(cur, lines.count)...].allSatisfy({ $0.trimmingCharacters(in: .whitespaces).isEmpty })
+                ? max(0, lines.lastIndex(where: { !$0.trimmingCharacters(in: .whitespaces).isEmpty }) ?? 0) : cur
+            var ly2 = y + ls
+            while i < lines.count && ly2 <= tc.maxY {
+                let line = lines[i]
+                if line.trimmingCharacters(in: .whitespaces).isEmpty { i += 1; continue }
+                let hi = i == cur && !ly.synced.isEmpty
+                let face = hi ? Faces.serifBold : Faces.serif
+                for (k, part) in wrapText(line, width: tc.width - indent, size: ls, face: face).enumerated() {
+                    if ly2 > tc.maxY { break }
+                    let x = tc.minX + (k > 0 ? indent : 0)
+                    if hi { s.drawRect(RDColor(0xFFFFE45C).copy(alpha: 0.75), topLeft: CGPoint(x: x - 2, y: ly2 - ls * 0.85), size: CGSize(width: measureText(part, sizePx: ls, face: face) + 4, height: ls * 1.15)) }
+                    s.text(part, x, ly2, ls, dsInk, face)
+                    ly2 += ls * 1.28
+                }
+                i += 1
+            }
+        } else if !ours || ly.status == .loading || ly.status == .idle {
+            lyricSkeleton(s, top: y, bottom: tc.maxY, size: ls, lead: 1.28, t: 0) { _ in (tc.minX, tc.width) }
+        } else {
+            flowJustified(s, NewsDesk.edition(np).body, top: y, bottom: tc.maxY, size: ls * 0.92, lead: 1.25) { _ in (tc.minX, tc.width) }
+        }
+    }
+    // reading time = song progress
+    if np.hasTrack {
+        let pr = CGRect(x: sc.minX, y: sc.maxY + u * 0.015, width: sc.width, height: f.geo.buttons[0].minY - u * 0.02 - (sc.maxY + u * 0.015))
+        s.translate(pr.minX, pr.minY) { s.drawIntoLcd(pr.size) { drawReadingTime(s, np: np, pos: np.livePosition()) } }
+    }
+    let labels = ["◀ PREV.", np.isPlaying ? "STOP PRESSES" : "START PRESSES", "NEXT ▶"]
+    for (i, r) in f.geo.buttons.enumerated() {
+        let ink = i == 1 ? stampRed : dsInk
+        s.drawRect(ink, topLeft: r.topLeft, size: r.size, style: .stroke(width: i == 1 ? 3 : 1.5))
+        s.text(labels[i], r.midX, r.midY + r.height * 0.12, min(r.height * 0.34, r.width * 0.11), ink, Faces.serifBold, .center)
+    }
+}

@@ -336,3 +336,14 @@ private func drawDmgLcd(_ scope: DrawScope, np: NowPlaying, pos: Int64, art: CGI
     scope.drawRect(.verticalGradient([RDColor.black.copy(alpha: 0.16), .transparent], startY: 0, endY: scope.size.height * 0.08))
 }
 
+
+// ------------------------------------------------------------------ widget
+
+let pocketBoyWidget = SkinWidget(layout: handheldWidgetGeo) { s, f in
+    let body = pbVariants.pick(variant: f.variant, custom: f.custom)
+    let palette: [UInt32] = [UInt32(bitPattern: g0.toArgb()), UInt32(bitPattern: g1.toArgb()), UInt32(bitPattern: g2.toArgb()), UInt32(bitPattern: g3.toArgb())]
+    let art = f.np.art.flatMap { ArtCache.shared.posterize($0, size: 48, palette: palette).cgImage }
+    drawHandheldWidget(s, f, body: body, bezel: boyBezel, buttonColor: maroon, dpadColor: RDColor(0xFF2A2A2E), ink: navy) { s in
+        drawDmgLcd(s, np: f.np, pos: f.np.livePosition(), art: art, clock: nil, timeMs: f.timeMs, raw: f.rawArt ? f.np.art?.cgImage : nil)
+    }
+}

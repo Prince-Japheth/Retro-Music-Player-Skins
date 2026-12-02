@@ -80,6 +80,7 @@ struct RetroDeckApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
     @State private var audioGranted = AudioAnalyzer.shared.hasPermission()
+    @State private var widgetHelp = false
     private var audioStopWork: DispatchWorkItem? = nil
 
     init() {
@@ -97,8 +98,14 @@ struct RetroDeckApp: App {
                 audioGranted: audioGranted,
                 onGrantAccess: { player.requestAccess() },
                 onRequestAudio: { requestAudioPermission() },
-                onAddWidget: {}
+                onAddWidget: { widgetHelp = true }
             )
+            // iOS doesn't let apps place widgets themselves, so the chip explains where to find it
+            .alert("Add the RetroDeck widget", isPresented: $widgetHelp) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("Touch and hold an empty spot on your Home Screen, tap Edit, then Add Widget. Search for RetroDeck and add the wide widget. It always shows the device you picked here.")
+            }
             .preferredColorScheme(.dark)
             .statusBarHidden(true)
             .persistentSystemOverlays(.hidden)
@@ -109,6 +116,7 @@ struct RetroDeckApp: App {
                 audioGranted = AudioAnalyzer.shared.hasPermission()
                 syncAudioAnalyzer(playing: player.state.isPlaying)
                 syncLyricsIfNeeded()
+                WidgetSync.shared.start()
             }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active {

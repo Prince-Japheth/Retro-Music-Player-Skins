@@ -404,3 +404,62 @@ private func ejectIcon(_ scope: DrawScope, _ c: CGPoint, _ s: CGFloat, _ color: 
     scope.drawRect(color, topLeft: CGPoint(x: c.x - s * 0.45, y: c.y + s * 0.22), size: CGSize(width: s * 0.9, height: s * 0.18))
 }
 
+
+// ------------------------------------------------------------------ widget: mini cassette player
+
+let walkTapeWidget = SkinWidget(layout: { w, h in
+    let th = h * 0.62
+    let tw = min(th * 1.58, w * 0.6)
+    // cassette sits high so the counter + tape-progress strip fits under the door
+    let tape = CGRect(x: h * 0.12, y: h * 0.08, width: tw, height: tw / 1.58)
+    let kx = tape.maxX + h * 0.12
+    let kw = w - kx - h * 0.1
+    let kh = (h * 0.78) / 3.3
+    let keys = (0..<3).map { i in CGRect(x: kx, y: h * 0.11 + CGFloat(i) * kh * 1.13, width: kw, height: kh) }
+    return WidgetGeometry(screen: tape, buttons: keys)
+}) { s, f in
+    let size = s.size
+    let body = wtVariants.pick(variant: f.variant, custom: f.custom)
+    let shell = rrect(CGRect(origin: .zero, size: size), size.height * 0.1)
+    s.brushedMetal(shell, tint: body, strength: 0.65)
+    s.drawPath(shell, brush: .linearGradient([RDColor.white.copy(alpha: 0.6), .transparent, RDColor.black.copy(alpha: 0.4)], start: .zero, end: CGPoint(x: size.width, y: size.height)), style: .stroke(width: 3))
+    let tape = f.geo.screen
+    let door = tape.inflate(tape.height * 0.07)
+    s.drawPath(rrect(door.inflate(3), 6), brush: .linearGradient([.white, chrome, RDColor(0xFF8A9099)], start: door.topLeft, end: door.bottomRight))
+    s.translate(door.minX, door.minY) {
+        s.drawIntoLcd(door.size) {
+            drawDoor(s, tape: tape.translate(-door.minX, -door.minY), np: f.np, progress: CGFloat(f.np.progress()), t: f.t, raw: f.rawArt)
+        }
+    }
+    let kb = CGRect(x: f.geo.buttons.first!.minX, y: f.geo.buttons.first!.minY,
+                    width: f.geo.buttons.last!.maxX - f.geo.buttons.first!.minX,
+                    height: f.geo.buttons.last!.maxY - f.geo.buttons.first!.minY).inflate(4)
+    s.drawPath(rrect(kb, 6), color: body.darken(0.55))
+    let glyphs = ["◀◀", f.np.isPlaying ? "❚❚" : "▶", "▶▶"]
+    for (i, k) in f.geo.buttons.enumerated() {
+        s.pianoKey(k, face: i == 1 ? orange : chrome, pressed: false, depth: k.height * 0.16, latched: i == 1 && f.np.isPlaying)
+        s.text(glyphs[i], k.midX, k.midY + k.height * 0.08, k.height * 0.36, RDColor(0xFF1C2230), Faces.sansBlack, .center)
+    }
+    // counter + tape progress under the door
+    let pr = CGRect(x: door.minX, y: door.maxY + size.height * 0.05, width: door.width, height: size.height * 0.95 - (door.maxY + size.height * 0.05))
+    if f.np.hasTrack && pr.height > 4 {
+        let pos = f.np.livePosition()
+        let ts = pr.height * 0.62
+        s.text(formatTime(pos), pr.minX, pr.maxY - pr.height * 0.18, ts, chrome, Faces.mono)
+        s.text(formatTime(f.np.durationMs), pr.maxX, pr.maxY - pr.height * 0.18, ts, chrome, Faces.mono, .right)
+        let bl = pr.minX + measureText("00:00", sizePx: ts, face: Faces.mono) + pr.height * 0.4
+        let br = pr.maxX - measureText("00:00", sizePx: ts, face: Faces.mono) - pr.height * 0.4
+        let groove = rrect(CGRect(x: bl, y: pr.midY - pr.height * 0.18, width: br - bl, height: pr.height * 0.36), pr.height * 0.18)
+        s.drawPath(groove, color: RDColor(0xFF0E0E10))
+        s.innerShadow(groove, blur: 3, dy: 2)
+        let fw = (br - bl) * CGFloat(f.np.progress())
+        if fw > 1 {
+            s.drawPath(rrect(CGRect(x: bl, y: pr.midY - pr.height * 0.14, width: fw, height: pr.height * 0.28), pr.height * 0.14),
+                       brush: .verticalGradient([orange.lighten(0.3), orange, orange.darken(0.3)], startY: pr.midY - pr.height * 0.14, endY: pr.midY + pr.height * 0.14))
+        }
+    }
+    // "playing" lamp
+    let lamp = CGPoint(x: door.maxX + (kb.minX - door.maxX) / 2, y: size.height * 0.5)
+    s.drawCircle(RDColor.black.copy(alpha: 0.5), radius: size.height * 0.03, center: lamp)
+    s.drawCircle(f.np.isPlaying ? RDColor(0xFFFF4B3A) : RDColor(0xFF4A1A16), radius: size.height * 0.022, center: lamp)
+}

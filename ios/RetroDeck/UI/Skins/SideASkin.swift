@@ -774,3 +774,48 @@ private func GPointOffset(_ p: CGPoint, _ dx: CGFloat, _ dy: CGFloat) -> CGPoint
     CGPoint(x: p.x + dx, y: p.y + dy)
 }
 
+
+// ------------------------------------------------------------------ widget: the player lying on its side
+
+/// Lying on its side (rotated a quarter turn clockwise): the body's width runs down the widget and its length
+/// stretches across the full width. Only the volume wheel sticks out downward.
+private func saWidgetXf(_ w: CGFloat, _ h: CGFloat) -> (G: SaGeo, cx: CGFloat, cy: CGFloat) {
+    let mTop: CGFloat = 0.01, mBot: CGFloat = 0.04, m: CGFloat = 0.05
+    let bw = min(h / (1 + mTop + mBot), w * 0.99 / (1 / saAspect + 2 * m))
+    let tall = w * 0.99 - 2 * bw * m
+    return (SaGeo(bw: bw, tall: tall, compact: true), w / 2, bw * (mTop + 0.5))
+}
+
+/// Canvas rect -> widget rect (quarter turn clockwise about the canvas center).
+private func saWidgetMap(_ x: (G: SaGeo, cx: CGFloat, cy: CGFloat), _ r: CGRect) -> CGRect {
+    func pt(_ px: CGFloat, _ py: CGFloat) -> CGPoint { CGPoint(x: x.cx - (py - x.G.ch / 2), y: x.cy + (px - x.G.cw / 2)) }
+    let a = pt(r.minX, r.minY), b = pt(r.maxX, r.maxY)
+    return CGRect(x: min(a.x, b.x), y: min(a.y, b.y), width: abs(a.x - b.x), height: abs(a.y - b.y))
+}
+
+let sideAWidget = SkinWidget(layout: { w, h in
+    let x = saWidgetXf(w, h)
+    // keys run right-to-left once rotated, so PREV / PLAY / NEXT are slots 5, 4, 3
+    return WidgetGeometry(screen: saWidgetMap(x, x.G.window), buttons: [5, 4, 3].map { saWidgetMap(x, x.G.keys[$0].inflate(x.G.bw * 0.02)) })
+}) { s, f in
+    let x = saWidgetXf(s.size.width, s.size.height)
+    let G = x.G
+    let look = saLook(f.variant, custom: f.custom)
+    s.translate(x.cx - G.cw / 2, x.cy - G.ch / 2) {
+        s.rotate(90, pivot: CGPoint(x: G.cw / 2, y: G.ch / 2)) {
+            drawSaBody(s, G, look, playing: f.np.isPlaying)
+            drawSaCassette(s, G, np: f.np, progress: CGFloat(f.np.progress()), t: f.t, raw: f.rawArt)
+            drawSaGlass(s, G, look)
+            for i in 0..<6 {
+                let k = G.keys[5 - i]
+                let active = i == 1 ? f.np.isPlaying : i == 4 ? f.np.shuffle : i == 5 ? f.np.repeatMode != .off : false
+                s.translate(k.minX, k.minY) {
+                    drawSaKey(s, i, CGRect(origin: .zero, size: k.size), look, pressed: false, active: active, one: f.np.repeatMode == .one, upright: true)
+                }
+            }
+            s.translate(G.bar.minX, G.bar.minY) { drawSaBar(s, CGRect(origin: .zero, size: G.bar.size), look, pressed: f.np.isPlaying) }
+            s.translate(G.cap.minX, G.cap.minY) { drawSaCap(s, CGRect(origin: .zero, size: G.cap.size), pressed: false) }
+            drawSaWheel(s, wr: G.wheel, offset: 0)
+        }
+    }
+}
