@@ -5,6 +5,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.drawscope.Stroke
+import com.retrodeck.app.ui.render.circlePath
+import com.retrodeck.app.ui.render.Pressable
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -49,13 +52,76 @@ private val PcVariants = listOf(
     Variant("Kiwi", Color(0xFF86B52B)),
     Variant("Dandelion", Color(0xFFF0B81C)),
     Variant("Smoke", Color(0xFF4F4C55)),
-    Variant("Blossom", Color(0xFFF4C7D1)),
+    Variant("Blossom", Color(0xFFF8D5DD)),
 )
-private val Blossom = Color(0xFFF4C7D1)
+// Blossom: soft pastel pink with everything molded in the same pink — screen frame included — and
+// thin mauve outlines on the controls, white markings and labels.
+private val Blossom = Color(0xFFF8D5DD)
+private val BlossomFace = Color(0xFFF9DAE1)
+private val BlossomFrame = Color(0xFFF3CAD4)
+private val Mauve = Color(0xFF7E5A65)
+private fun isBlossom(body: Color) = body == Blossom
 
 /** Most colorways have dark rubber controls; Blossom's are molded in the same pastel pink as the shell. */
-private fun buttonsFor(body: Color) = if (body == Blossom) Color(0xFFF0BCC8) else ButtonDark
-private fun pillsFor(body: Color) = if (body == Blossom) Color(0xFFEBB3C1) else Color(0xFF3B3A40)
+private fun buttonsFor(body: Color) = if (isBlossom(body)) BlossomFace else ButtonDark
+private fun pillsFor(body: Color) = if (isBlossom(body)) BlossomFace else Color(0xFF3B3A40)
+
+/** White marking with a thin mauve edge, as printed on the pink handheld. */
+private fun DrawScope.whiteMark(s: String, x: Float, y: Float, size: Float, face: android.graphics.Typeface, align: Align, spacing: Float = 0f) {
+    text(s, x, y + size * 0.07f, size, Mauve.copy(alpha = 0.85f), face, align, spacing)
+    text(s, x, y, size, Color.White, face, align, spacing)
+}
+
+/** Pastel D-pad: pink face, mauve outline, white line markings on each arm. */
+private fun DrawScope.blossomDpad(rect: Rect, pressedArm: Int) {
+    val s = min(rect.width, rect.height) * 0.94f
+    val o = Offset(rect.center.x - s / 2, rect.center.y - s / 2)
+    val arm = s / 3f
+    val cr = arm * 0.14f
+    val v = rrect(Rect(o.x + arm, o.y, o.x + arm * 2, o.y + s), cr)
+    val hz = rrect(Rect(o.x, o.y + arm, o.x + s, o.y + arm * 2), cr)
+    val cross = androidx.compose.ui.graphics.Path().apply { op(v, hz, androidx.compose.ui.graphics.PathOperation.Union) }
+    dropShadow(cross, Mauve.copy(alpha = 0.28f), blur = s * 0.03f, dy = s * 0.025f)
+    drawPath(cross, Brush.verticalGradient(listOf(BlossomFace.lighten(0.35f), BlossomFace, BlossomFace.darken(0.04f)), o.y, o.y + s))
+    if (pressedArm >= 0) {
+        val r = when (pressedArm) {
+            0 -> Rect(o.x + arm, o.y, o.x + arm * 2, o.y + arm); 1 -> Rect(o.x + arm * 2, o.y + arm, o.x + s, o.y + arm * 2)
+            2 -> Rect(o.x + arm, o.y + arm * 2, o.x + arm * 2, o.y + s); else -> Rect(o.x, o.y + arm, o.x + arm, o.y + arm * 2)
+        }
+        drawRect(Mauve.copy(alpha = 0.12f), r.topLeft, r.size)
+    }
+    drawPath(cross, Mauve, style = Stroke(s * 0.016f))
+    val w = s * 0.022f
+    val c = Offset(o.x + s / 2, o.y + s / 2)
+    // | on the vertical arms, — on the horizontal arms
+    listOf(Offset(c.x, o.y + arm * 0.5f), Offset(c.x, o.y + s - arm * 0.5f)).forEach { p ->
+        drawLine(Color.White, p - Offset(0f, arm * 0.2f), p + Offset(0f, arm * 0.2f), w, androidx.compose.ui.graphics.StrokeCap.Round)
+    }
+    listOf(Offset(o.x + arm * 0.5f, c.y), Offset(o.x + s - arm * 0.5f, c.y)).forEach { p ->
+        drawLine(Color.White, p - Offset(arm * 0.2f, 0f), p + Offset(arm * 0.2f, 0f), w, androidx.compose.ui.graphics.StrokeCap.Round)
+    }
+}
+
+/** Pastel face button: pink dome, mauve outline, white letter. */
+private fun DrawScope.blossomButton(size: Size, pressed: Boolean, letter: String) {
+    val r = size.minDimension / 2 * 0.86f
+    val c = Offset(size.width / 2, size.height / 2 + if (pressed) r * 0.04f else 0f)
+    if (!pressed) dropShadow(circlePath(c, r), Mauve.copy(alpha = 0.3f), blur = r * 0.14f, dy = r * 0.1f)
+    drawCircle(Brush.radialGradient(listOf(BlossomFace.lighten(0.45f), BlossomFace, BlossomFace.darken(0.05f)), c + Offset(-r * 0.3f, -r * 0.4f), r * 1.5f), r, c)
+    if (pressed) drawCircle(Mauve.copy(alpha = 0.1f), r, c)
+    drawCircle(Mauve, r, c, style = Stroke(r * 0.07f))
+    whiteMark(letter, c.x, c.y + r * 0.3f, r * 0.85f, Faces.sansBold, Align.Center)
+}
+
+/** Pastel small button (MENU / START / SELECT style). */
+private fun DrawScope.blossomPill(size: Size, pressed: Boolean) {
+    val h = size.height * 0.62f
+    val rect = Rect(size.width * 0.12f, (size.height - h) / 2 + if (pressed) h * 0.06f else 0f, size.width * 0.88f, (size.height + h) / 2 + if (pressed) h * 0.06f else 0f)
+    val p = rrect(rect, h / 2)
+    if (!pressed) dropShadow(p, Mauve.copy(alpha = 0.3f), blur = h * 0.25f, dy = h * 0.18f)
+    drawPath(p, Brush.verticalGradient(listOf(BlossomFace.lighten(0.4f), BlossomFace), rect.top, rect.bottom))
+    drawPath(p, Mauve, style = Stroke(h * 0.1f))
+}
 private val ButtonDark = Color(0xFF26252B)
 private val Bezel = Color(0xFF2B2B33)
 private val LogoColors = listOf(Color(0xFFE5433D), Color(0xFFF39A2B), Color(0xFFF5D43A), Color(0xFF45B04B), Color(0xFF3C7FE0))
@@ -169,7 +235,7 @@ private fun PocketColorDevice(env: SkinEnv) {
             // a soft parting-line seam around the face
             drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.18f), Color.Transparent), 0f, size.height * 0.02f))
             drawShellPrint(L, body, landscape)
-            drawBezel(L, np.isPlaying, battery.value.percent <= 15)
+            drawBezel(L, np.isPlaying, battery.value.percent <= 15, isBlossom(body))
             speakerHoles(L.speaker, L.speaker.width / 6.2f, L.speaker.width / 26f, body, diagonal = true)
         }
         // ---- live LCD
@@ -180,19 +246,28 @@ private fun PocketColorDevice(env: SkinEnv) {
         }
         // ---- controls
         ArtTapZone(env) { val vp = L.lcd.width / 160f; Rect(L.lcd.left + 50 * vp, L.lcd.top + 8 * vp, L.lcd.left + 110 * vp, L.lcd.top + 68 * vp) }
-        DPadControl(Modifier.at(L.dpad), buttonsFor(body)) { arm ->
+        DPadControl(Modifier.at(L.dpad), buttonsFor(body), painter = if (isBlossom(body)) { r, a -> blossomDpad(r, a) } else null) { arm ->
             when (arm) { 0 -> env.actions.volumeUp(); 1 -> env.actions.next(); 2 -> env.actions.volumeDown(); else -> env.actions.previous() }
         }
-        DomeButton({ env.actions.playPause() }, Modifier.at(L.a), buttonsFor(body), gloss = 0.35f)
-        DomeButton({ env.actions.toggleShuffle() }, Modifier.at(L.b), buttonsFor(body), gloss = 0.35f)
-        PillButton({ env.actions.nextVariant() }, Modifier.at(L.select), pillsFor(body))
-        PillButton({ env.actions.cycleRepeat() }, Modifier.at(L.start), pillsFor(body))
-        PillButton({ env.actions.openMenu() }, Modifier.at(L.menu), pillsFor(body))
+        if (isBlossom(body)) {
+            Pressable({ env.actions.playPause() }, Modifier.at(L.a)) { p -> blossomButton(size, p, "A") }
+            Pressable({ env.actions.toggleShuffle() }, Modifier.at(L.b)) { p -> blossomButton(size, p, "B") }
+            Pressable({ env.actions.nextVariant() }, Modifier.at(L.select)) { p -> blossomPill(size, p) }
+            Pressable({ env.actions.cycleRepeat() }, Modifier.at(L.start)) { p -> blossomPill(size, p) }
+            Pressable({ env.actions.openMenu() }, Modifier.at(L.menu)) { p -> blossomPill(size, p) }
+        } else {
+            DomeButton({ env.actions.playPause() }, Modifier.at(L.a), buttonsFor(body), gloss = 0.35f)
+            DomeButton({ env.actions.toggleShuffle() }, Modifier.at(L.b), buttonsFor(body), gloss = 0.35f)
+            PillButton({ env.actions.nextVariant() }, Modifier.at(L.select), pillsFor(body))
+            PillButton({ env.actions.cycleRepeat() }, Modifier.at(L.start), pillsFor(body))
+            PillButton({ env.actions.openMenu() }, Modifier.at(L.menu), pillsFor(body))
+        }
         MenuAnchor(env, L.menu)
     }
 }
 
 private fun DrawScope.drawShellPrint(L: PcLayout, body: Color, landscape: Boolean) {
+    if (isBlossom(body)) return drawBlossomPrint(L, landscape)
     val ink = body.darken(0.5f).copy(alpha = 0.9f)
     val ls = L.labelSize
     text("COLOR", L.select.center.x, L.select.bottom + ls * 1.25f, ls, ink, Faces.sansBold, Align.Center, spacing = 0.1f, emboss = 1f)
@@ -214,11 +289,36 @@ private fun DrawScope.drawShellPrint(L: PcLayout, body: Color, landscape: Boolea
     drawCircle(Color.White.copy(alpha = 0.06f), L.dpad.width * 0.62f, L.dpad.center, style = androidx.compose.ui.graphics.drawscope.Stroke(2f))
 }
 
-private fun DrawScope.drawBezel(L: PcLayout, playing: Boolean, lowBattery: Boolean) {
-    dropShadow(L.bezelShape, Color.Black.copy(alpha = 0.45f), blur = L.logoSize * 0.5f, dy = L.logoSize * 0.18f)
-    drawPath(L.bezelShape, Brush.verticalGradient(listOf(Bezel.lighten(0.1f), Bezel, Bezel.darken(0.25f)), L.bezel.top, L.bezel.bottom))
-    drawPath(L.bezelShape, com.retrodeck.app.ui.render.Textures.grainBrush, alpha = 0.25f, blendMode = androidx.compose.ui.graphics.BlendMode.Overlay)
-    bevel(L.bezelShape, 2.5f, light = 0.25f, dark = 0.4f)
+private fun DrawScope.drawBlossomPrint(L: PcLayout, landscape: Boolean) {
+    val ls = L.labelSize
+    whiteMark("COLOR", L.select.center.x, L.select.bottom + ls * 1.25f, ls, Faces.sansBold, Align.Center, 0.1f)
+    whiteMark("REPEAT", L.start.center.x, L.start.bottom + ls * 1.25f, ls, Faces.sansBold, Align.Center, 0.1f)
+    whiteMark("SKINS", L.menu.center.x, L.menu.bottom + ls * 1.25f, ls, Faces.sansBold, Align.Center, 0.1f)
+    whiteMark("PLAY/PAUSE", L.a.center.x, L.a.top - ls * 0.35f, ls * 0.9f, Faces.sansBold, Align.Center, 0.06f)
+    whiteMark("SHUFFLE", L.b.center.x, L.b.bottom + ls * 1.5f, ls * 0.9f, Faces.sansBold, Align.Center, 0.06f)
+    val d = L.dpad
+    val dl = ls * 0.85f
+    whiteMark("VOL+", d.center.x, d.top - d.width * 0.075f, dl, Faces.sansBold, Align.Center)
+    whiteMark("VOL–", d.center.x, d.bottom + d.width * 0.075f + dl, dl, Faces.sansBold, Align.Center)
+    whiteMark("PREV", d.left + d.width / 6, d.bottom - d.height * 0.2f, dl, Faces.sansBold, Align.Center)
+    whiteMark("NEXT", d.right - d.width / 6, d.bottom - d.height * 0.2f, dl, Faces.sansBold, Align.Center)
+    if (!landscape) whiteMark("RETRODECK", L.brand.x, L.brand.y, ls * 1.1f, Faces.sansBlackItalic, Align.Center, 0.15f)
+}
+
+private fun DrawScope.drawBezel(L: PcLayout, playing: Boolean, lowBattery: Boolean, blossom: Boolean = false) {
+    if (blossom) {
+        // pink molded screen frame with a mauve outline (no dark bezel on this colorway)
+        dropShadow(L.bezelShape, Mauve.copy(alpha = 0.25f), blur = L.logoSize * 0.4f, dy = L.logoSize * 0.12f)
+        drawPath(L.bezelShape, Brush.verticalGradient(listOf(BlossomFrame.lighten(0.25f), BlossomFrame, BlossomFrame.darken(0.04f)), L.bezel.top, L.bezel.bottom))
+        drawPath(L.bezelShape, com.retrodeck.app.ui.render.Textures.grainBrush, alpha = 0.2f, blendMode = androidx.compose.ui.graphics.BlendMode.Overlay)
+        drawPath(L.bezelShape, Mauve, style = Stroke(L.logoSize * 0.06f))
+        drawPath(rrect(L.lcd.inflate(L.logoSize * 0.14f), 6f), Mauve, style = Stroke(L.logoSize * 0.06f))
+    } else {
+        dropShadow(L.bezelShape, Color.Black.copy(alpha = 0.45f), blur = L.logoSize * 0.5f, dy = L.logoSize * 0.18f)
+        drawPath(L.bezelShape, Brush.verticalGradient(listOf(Bezel.lighten(0.1f), Bezel, Bezel.darken(0.25f)), L.bezel.top, L.bezel.bottom))
+        drawPath(L.bezelShape, com.retrodeck.app.ui.render.Textures.grainBrush, alpha = 0.25f, blendMode = androidx.compose.ui.graphics.BlendMode.Overlay)
+        bevel(L.bezelShape, 2.5f, light = 0.25f, dark = 0.4f)
+    }
     // LCD window
     recess(rrect(L.lcd.inflate(L.logoSize * 0.08f), 4f), Color.Black, L.logoSize * 0.2f)
     // power LED
@@ -229,13 +329,14 @@ private fun DrawScope.drawBezel(L: PcLayout, playing: Boolean, lowBattery: Boole
     drawCircle(if (playing) ledOn else Color(0xFF4A1512), ledR, L.led)
     if (playing && !lowBattery) glow(L.led, ledR * 4f, Color(0xFFFF3B30))
     drawCircle(Color.White.copy(alpha = 0.55f), ledR * 0.35f, L.led + Offset(-ledR * 0.3f, -ledR * 0.35f))
-    text("POWER", L.led.x, L.led.y + ledR * 3.4f, L.logoSize * 0.36f, Color(0xFF9C9CA8), Faces.sansBold, Align.Center, spacing = 0.08f)
+    if (blossom) whiteMark("POWER", L.led.x, L.led.y + ledR * 3.4f, L.logoSize * 0.36f, Faces.sansBold, Align.Center, 0.08f)
+    else text("POWER", L.led.x, L.led.y + ledR * 3.4f, L.logoSize * 0.36f, Color(0xFF9C9CA8), Faces.sansBold, Align.Center, spacing = 0.08f)
     // logo: "POCKET COLOR"
     val ls = L.logoSize
     val pocketW = com.retrodeck.app.ui.render.measureText("POCKET ", ls, Faces.sansBlackItalic)
     val colorW = com.retrodeck.app.ui.render.measureText("COLOR", ls, Faces.sansBlackItalic)
     var x = L.logo.x - (pocketW + colorW) / 2
-    text("POCKET ", x, L.logo.y, ls, Color(0xFFE9E9F0), Faces.sansBlackItalic)
+    if (blossom) whiteMark("POCKET ", x, L.logo.y, ls, Faces.sansBlackItalic, Align.Left) else text("POCKET ", x, L.logo.y, ls, Color(0xFFE9E9F0), Faces.sansBlackItalic)
     x += pocketW
     "COLOR".forEachIndexed { i, c ->
         text(c.toString(), x, L.logo.y, ls, LogoColors[i], Faces.sansBlackItalic)
@@ -330,7 +431,7 @@ private fun pcWidgetGeo(w: Float, h: Float) = handheldWidgetGeo(w, h)
 private fun DrawScope.drawPcWidget(f: WidgetFrame) {
     val body = PcVariants.pick(f.variant, f.custom)
     val art = f.np.art?.let { ArtCache.pixelate(it, 56, 5).asImageBitmap() } ?: pixelPlaceholder(f.np.album.ifBlank { f.np.title }, 28)
-    drawHandheldWidget(f, body, Bezel, buttonsFor(body), buttonsFor(body), body.darken(0.5f)) {
+    drawHandheldWidget(f, body, if (isBlossom(body)) BlossomFrame else Bezel, buttonsFor(body), buttonsFor(body), if (isBlossom(body)) Mauve else body.darken(0.5f)) {
         drawPocketColorLcd(f.np, f.np.livePosition(), art, f.timeMs, if (f.rawArt) f.np.art?.asImageBitmap() else null)
     }
 }

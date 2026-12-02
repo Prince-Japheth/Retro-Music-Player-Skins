@@ -100,7 +100,7 @@ fun PillButton(onClick: () -> Unit, modifier: Modifier, color: Color) = Pressabl
 
 /** D-pad. Calls [onArm] with 0 up, 1 right, 2 down, 3 left on release. Long-press repeats are not needed for music. */
 @Composable
-fun DPadControl(modifier: Modifier, color: Color, onArm: (Int) -> Unit) {
+fun DPadControl(modifier: Modifier, color: Color, painter: (DrawScope.(Rect, Int) -> Unit)? = null, onArm: (Int) -> Unit) {
     val view = LocalView.current
     var pressed by remember { mutableIntStateOf(-1) }
     val handler by rememberUpdatedState(onArm)
@@ -117,7 +117,7 @@ fun DPadControl(modifier: Modifier, color: Color, onArm: (Int) -> Unit) {
                     if (ok) handler(arm)
                 })
             }
-            .drawBehind { dpad(Rect(Offset.Zero, size), color, pressed) },
+            .drawBehind { if (painter != null) painter(Rect(Offset.Zero, size), pressed) else dpad(Rect(Offset.Zero, size), color, pressed) },
     )
 }
 

@@ -58,6 +58,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -418,14 +422,18 @@ private fun SkinPicker(
                 Chip("Share", onClick = onShare)
             }
             // open with the current device in view (it may be at the bottom of the list)
-            val grid = rememberLazyGridState()
-            LaunchedEffect(Unit) { grid.scrollToItem(SkinCatalog.all.indexOfFirst { it.id == current }.coerceAtLeast(0)) }
-            LazyVerticalGrid(GridCells.Adaptive(160.dp), state = grid, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(SkinCatalog.all, key = { it.id }) { s ->
+            // equal-height cards (sized to the tallest card's content, not a fixed height)
+            val scroll = rememberScrollState()
+            var currentTop by remember { mutableStateOf(-1) }
+            LaunchedEffect(currentTop) { if (currentTop > 0) scroll.scrollTo(currentTop) }
+            Box(Modifier.weight(1f, fill = false).verticalScroll(scroll)) {
+                EqualHeightGrid(minCell = 160.dp, spacing = 10.dp) {
+                SkinCatalog.all.forEach { s ->
                     val selected = s.id == current
                     val v = variants[s.id] ?: 0
                     Column(
                         Modifier
+                            .then(if (selected) Modifier.onGloballyPositioned { currentTop = it.positionInParent().y.toInt() } else Modifier)
                             .clip(RoundedCornerShape(16.dp))
                             .background(Color(0xFF22242A))
                             .border(2.dp, if (selected) Color(0xFFFF5A36) else Color.Transparent, RoundedCornerShape(16.dp))
@@ -471,6 +479,7 @@ private fun SkinPicker(
                             }
                         }
                     }
+                }
                 }
             }
             Txt("A = colors from the album art · rainbow = your own color", TextStyle(color = Color(0xFF6E7380), fontSize = 11.sp), Modifier.padding(top = 10.dp))
@@ -584,4 +593,21 @@ private fun shareApp(context: android.content.Context) {
         putExtra(android.content.Intent.EXTRA_TEXT, "Turn your phone into a retro music player — click wheels, cassettes, Game-style handhelds and more, for whatever you're playing on Spotify. Get RetroDeck: $link")
     }
     context.startActivity(android.content.Intent.createChooser(send, "Share RetroDeck").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+}
+
+
+/** Grid whose cards all take the height of the tallest card's content (no fixed height). */
+@Composable
+private fun EqualHeightGrid(minCell: androidx.compose.ui.unit.Dp, spacing: androidx.compose.ui.unit.Dp, content: @Composable () -> Unit) {
+    androidx.compose.ui.layout.Layout(content) { measurables, c ->
+        val gap = spacing.roundToPx()
+        val cols = maxOf(1, (c.maxWidth + gap) / (minCell.roundToPx() + gap))
+        val cw = (c.maxWidth - gap * (cols - 1)) / cols
+        val h = measurables.maxOfOrNull { it.maxIntrinsicHeight(cw) } ?: 0
+        val placeables = measurables.map { it.measure(androidx.compose.ui.unit.Constraints.fixed(cw, h)) }
+        val rows = (placeables.size + cols - 1) / cols
+        layout(c.maxWidth, rows * h + (rows - 1).coerceAtLeast(0) * gap) {
+            placeables.forEachIndexed { i, p -> p.place((i % cols) * (cw + gap), (i / cols) * (h + gap)) }
+        }
+    }
 }
