@@ -312,8 +312,10 @@ private func drawFrontPage(
     }
 
     let title = ed.headlineOverride ?? np.title.uppercased()
-    var hs = u * 0.11
-    while hs > u * 0.05 && wrapText(title, width: headCol.width, size: hs, face: Faces.serifBold).count > 3 { hs *= 0.9 }
+    // iOS sets this in Georgia Bold, which runs wider and heavier than Android's serif at the same size,
+    // so it starts smaller to look the same
+    var hs = u * 0.088
+    while hs > u * 0.045 && wrapText(title, width: headCol.width, size: hs, face: Faces.serifBold).count > 3 { hs *= 0.9 }
     y = paragraph(scope, title, rect: CGRect(x: headCol.minX, y: y, width: headCol.width, height: hs * 4), size: hs, face: Faces.serifBold, lead: 1.02, align: .center)
     let artistName = np.artist.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "the Artist" : np.artist
     let deck = lyricsMode ? "The Complete Words, Printed in Full by Popular Demand — As Sung by \(artistName)" : ed.deck
