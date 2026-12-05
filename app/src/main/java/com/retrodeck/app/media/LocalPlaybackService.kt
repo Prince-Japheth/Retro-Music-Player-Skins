@@ -7,12 +7,14 @@ import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import com.google.common.util.concurrent.SettableFuture
 import com.retrodeck.app.ui.MainActivity
 
 /**
@@ -54,9 +56,31 @@ class LocalPlaybackService : MediaSessionService() {
                         item.buildUpon().setUri(uri).build()
                     }.toMutableList(),
                 )
+                // play on the lock screen / headphones after RetroDeck's player was closed: pick up where it left off
+                override fun onPlaybackResumption(
+                    mediaSession: MediaSession,
+                    controller: MediaSession.ControllerInfo,
+                ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+                    val result = SettableFuture.create<MediaSession.MediaItemsWithStartPosition>()
+                    // reading the library touches storage: do it off the main thread
+                    Thread {
+                        val saved = LocalQueue.restore(this@LocalPlaybackService)
+                        if (saved == null) result.setException(UnsupportedOperationException("nothing to resume"))
+                        else result.set(MediaSession.MediaItemsWithStartPosition(saved.songs.map { it.toMediaItem() }, saved.index, saved.positionMs))
+                    }.start()
+                    return result
+                }
             })
             .build()
         session = s
+        // remember the queue so Play can resume it after this service is gone
+        player.addListener(object : Player.Listener {
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = LocalQueue.save(this@LocalPlaybackService, player)
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (isPlaying) LastSource.set(this@LocalPlaybackService, packageName)
+                LocalQueue.save(this@LocalPlaybackService, player)
+            }
+        })
         // Without notification access RetroDeck can't see other apps' sessions, but it can always see its own.
         PlayerRepository.attachOwn(this, s.platformToken)
     }
@@ -70,6 +94,7 @@ class LocalPlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        session?.player?.let { LocalQueue.save(this, it) }
         session?.run {
             player.release()
             release()

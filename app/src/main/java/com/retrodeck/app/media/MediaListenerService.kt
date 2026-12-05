@@ -51,6 +51,7 @@ class MediaListenerService : NotificationListenerService() {
     }
 
     override fun onDestroy() {
+        if (instance === this) instance = null
         sessionManager?.removeOnActiveSessionsChangedListener(sessionsListener)
         clearWatched()
         super.onDestroy()
@@ -107,7 +108,24 @@ class MediaListenerService : NotificationListenerService() {
         pkg
     }
 
+    /** A live session of [pkg], even a paused one the picker isn't showing. */
+    private fun sessionOf(pkg: String): MediaController? = try {
+        sessionManager?.getActiveSessions(ComponentName(this, MediaListenerService::class.java))?.firstOrNull { it.packageName == pkg }
+    } catch (e: SecurityException) {
+        null
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        instance = this
+    }
+
     companion object {
+        @Volatile private var instance: MediaListenerService? = null
+
+        /** Finds [pkg]'s session through the connected listener (null without notification access). */
+        fun liveSession(pkg: String): MediaController? = instance?.sessionOf(pkg)
+
         const val SPOTIFY = "com.spotify.music"
 
         fun isAccessGranted(context: Context): Boolean =

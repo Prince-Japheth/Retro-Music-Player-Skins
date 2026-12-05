@@ -36,6 +36,15 @@
         </activity>
 
         <!-- Reads the active media session (Spotify or any player) via the user-granted notification access. -->
+        <!-- Lock-screen / headphone Play after RetroDeck's player was closed: resumes the saved queue -->
+        <receiver
+            android:name="androidx.media3.session.MediaButtonReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_BUTTON" />
+            </intent-filter>
+        </receiver>
+
         <!-- Plays songs stored on the phone (lock screen / notification controls, background playback) -->
         <service
             android:name=".media.LocalPlaybackService"

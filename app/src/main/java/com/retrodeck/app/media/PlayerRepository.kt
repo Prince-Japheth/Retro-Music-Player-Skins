@@ -118,6 +118,8 @@ object PlayerRepository {
             PlaybackStateCompat.REPEAT_MODE_ALL, PlaybackStateCompat.REPEAT_MODE_GROUP -> Repeat.All
             else -> Repeat.Off
         }
+        val playing = pb?.state == PlaybackState.STATE_PLAYING || pb?.state == PlaybackState.STATE_BUFFERING
+        if (playing) appContext?.let { LastSource.set(it, controller.packageName) }
         _state.value = NowPlaying(
             title = title,
             artist = artist,
@@ -140,9 +142,32 @@ object PlayerRepository {
 
     fun playPause(context: Context) {
         val c = controller
-        if (c != null) {
-            if (_state.value.isPlaying) c.transportControls.pause() else c.transportControls.play()
-        } else mediaKey(context, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+        val s = _state.value
+        if (c != null && s.isPlaying) {
+            c.transportControls.pause()
+            return
+        }
+        val last = LastSource.get(context)
+        // the shown session is the one last played (or we don't know better): just press its play
+        if (c != null && s.hasTrack && (last == null || c.packageName == last)) {
+            c.transportControls.play()
+            return
+        }
+        resumeLast(context, last)
+    }
+
+    /**
+     * Play with nothing (or the wrong app) on screen: wake the app the user last listened to. RetroDeck's own
+     * player reloads its saved queue; another app gets play on its session if it still has one, otherwise a play key
+     * that Android hands to that app's media-button receiver.
+     */
+    private fun resumeLast(context: Context, last: String?) {
+        when {
+            last == context.packageName -> LocalPlayer.resume(context)
+            last != null -> MediaListenerService.liveSession(last)?.transportControls?.play()
+                ?: mediaKey(context, KeyEvent.KEYCODE_MEDIA_PLAY)
+            else -> controller?.transportControls?.play() ?: mediaKey(context, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+        }
     }
 
     fun pause(context: Context) {
