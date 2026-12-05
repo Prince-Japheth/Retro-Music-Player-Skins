@@ -35,8 +35,10 @@
 		A5D09B64ED76CC3041B8E25E /* ArtCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FC28441CCB19F1E1A04F670 /* ArtCache.swift */; };
 		A78B6E593C2446DB43E47BE7 /* PocketPetSkin.swift in Sources */ = {isa = PBXBuildFile; fileRef = B15C44BC09E6EC2E60D95DCB /* PocketPetSkin.swift */; };
 		AC06EF488FC097D36D29F494 /* SpinDiscSkin.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFCC3C3A5D3C389779BCE43F /* SpinDiscSkin.swift */; };
+		B0E9EAB0D299956D147430A9 /* SpotifyRemote.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28AF95FBC76BB859303293F6 /* SpotifyRemote.swift */; };
 		B3570893C8E1A55FDDBACD88 /* WidgetShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 004EADDC2FA7E0C05D6D40BE /* WidgetShared.swift */; };
 		B74A90FB76375FB7484E2E9C /* WidgetSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8620C52ADA22FA3379F0CEC3 /* WidgetSync.swift */; };
+		B8FC3FC67B8A09C8CE15EE63 /* SpotifyiOS in Frameworks */ = {isa = PBXBuildFile; productRef = 149DB24DA87F3C791061C163 /* SpotifyiOS */; };
 		C655450155C6226BCC6F50D6 /* DailySpinSkin.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2B39416686A35063700C460 /* DailySpinSkin.swift */; };
 		C847CC177CA23E877C5FABCD /* Textures.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0923DB3B1554A9C09E8345 /* Textures.swift */; };
 		E00D6AD53A1812062F46E5D7 /* PocketBoySkin.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA113B4F7809C6083178DEFF /* PocketBoySkin.swift */; };
@@ -72,6 +74,7 @@
 		004EADDC2FA7E0C05D6D40BE /* WidgetShared.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetShared.swift; sourceTree = "<group>"; };
 		0E5A7B5592D442B778EEC2CC /* PlayerRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerRepository.swift; sourceTree = "<group>"; };
 		1491ACC59FC6C43A4EC3C020 /* SideASkin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SideASkin.swift; sourceTree = "<group>"; };
+		28AF95FBC76BB859303293F6 /* SpotifyRemote.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpotifyRemote.swift; sourceTree = "<group>"; };
 		389E8EFBE04A2934B062E6D7 /* Controls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Controls.swift; sourceTree = "<group>"; };
 		48EF86ABABEDD4E862148A98 /* Skin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Skin.swift; sourceTree = "<group>"; };
 		4B25F9176B9CD59A49EB9423 /* BatteryMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BatteryMonitor.swift; sourceTree = "<group>"; };
@@ -109,6 +112,17 @@
 		FA113B4F7809C6083178DEFF /* PocketBoySkin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PocketBoySkin.swift; sourceTree = "<group>"; };
 		FD60CB8E8FDC1C9AEBD67465 /* ClickPodSkin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClickPodSkin.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		E5313A1DF0DB7064A9C91433 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B8FC3FC67B8A09C8CE15EE63 /* SpotifyiOS in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
 		13BEF4B4F9E35550B37AA685 /* UI */ = {
@@ -202,6 +216,7 @@
 				4C75A178550372E966D8ED66 /* LyricsRepository.swift */,
 				EA0ED13803268D4A3305D804 /* NowPlaying.swift */,
 				0E5A7B5592D442B778EEC2CC /* PlayerRepository.swift */,
+				28AF95FBC76BB859303293F6 /* SpotifyRemote.swift */,
 			);
 			path = Media;
 			sourceTree = "<group>";
@@ -237,6 +252,7 @@
 			buildPhases = (
 				66392E45D5442E7EFD63C6A1 /* Sources */,
 				4F06D8367E97475279EF77A9 /* Resources */,
+				E5313A1DF0DB7064A9C91433 /* Frameworks */,
 				24E558241597651C112163CD /* Embed Foundation Extensions */,
 			);
 			buildRules = (
@@ -246,6 +262,7 @@
 			);
 			name = RetroDeck;
 			packageProductDependencies = (
+				149DB24DA87F3C791061C163 /* SpotifyiOS */,
 			);
 			productName = RetroDeck;
 			productReference = BA278313F218539AD531724A /* RetroDeck.app */;
@@ -296,6 +313,9 @@
 			);
 			mainGroup = 7BF12E4690921D6A935173A8;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				F4BB534C7BD2246BFEAA947D /* XCRemoteSwiftPackageReference "ios-sdk" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 2F5AB3AAF69E7B7ACFE65225 /* Products */;
 			projectDirPath = "";
@@ -356,6 +376,7 @@
 				94424F73E9DB93F5530290FD /* SideASkin.swift in Sources */,
 				76515931A603CA9D2662D24F /* Skin.swift in Sources */,
 				AC06EF488FC097D36D29F494 /* SpinDiscSkin.swift in Sources */,
+				B0E9EAB0D299956D147430A9 /* SpotifyRemote.swift in Sources */,
 				4695CED8D9BCB0E99B6E608F /* StreetBoxSkin.swift in Sources */,
 				C847CC177CA23E877C5FABCD /* Textures.swift in Sources */,
 				8C609024D83733E0D7467905 /* TipCards.swift in Sources */,
@@ -495,6 +516,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.retrodeck.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
+				SPOTIFY_CLIENT_ID = "";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
@@ -578,6 +600,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.retrodeck.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
+				SPOTIFY_CLIENT_ID = "";
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				SWIFT_VERSION = 5.0;
@@ -615,6 +638,25 @@
 			defaultConfigurationName = Debug;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		F4BB534C7BD2246BFEAA947D /* XCRemoteSwiftPackageReference "ios-sdk" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/spotify/ios-sdk";
+			requirement = {
+				kind = exactVersion;
+				version = 5.0.1;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		149DB24DA87F3C791061C163 /* SpotifyiOS */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = F4BB534C7BD2246BFEAA947D /* XCRemoteSwiftPackageReference "ios-sdk" */;
+			productName = SpotifyiOS;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 562C412BAB98559DDBDC45D9 /* Project object */;
 }

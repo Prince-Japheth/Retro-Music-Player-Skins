@@ -237,16 +237,18 @@ private struct OnboardingView: View {
             Txt("RetroDeck", color: .white, size: 28, weight: .black)
             Spacer().frame(height: 10)
             Txt(
-                "Play music in Spotify (or any player) and your phone becomes a retro device you can actually press, spin and scrub.",
+                "Play music in Spotify and your phone becomes a retro device you can actually press, spin and scrub.",
                 color: bodyTextColor, size: 15, alignment: .center, lineHeight: 21, maxLines: 6
             )
             Spacer().frame(height: 10)
             Txt(
-                "To see what's playing, Android needs you to allow notification access. RetroDeck only reads the now-playing card — never your messages.",
+                "Connect Spotify once: it opens Spotify so you can approve RetroDeck, then brings you right back. Apple Music works too.",
                 color: smallTextColor, size: 13, alignment: .center, lineHeight: 18, maxLines: 6
             )
             Spacer().frame(height: 20)
-            PrimaryButtonView(text: "Allow access", onClick: onGrant)
+            PrimaryButtonView(text: "Connect Spotify", onClick: { SpotifyRemote.shared.link() })
+            Spacer().frame(height: 10)
+            SecondaryButtonView(text: "Use Apple Music", onClick: onGrant)
         }
     }
 }
@@ -377,6 +379,7 @@ private struct SkinPickerView: View {
     let onShare: () -> Void
 
     @ObservedObject private var prefs = SkinPrefs.shared
+    @ObservedObject private var spotify = SpotifyRemote.shared
     @State private var editing: String? = nil
 
     var body: some View {
@@ -390,7 +393,9 @@ private struct SkinPickerView: View {
 
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
-                        if !accessGranted { ChipView(text: "Connect music", highlight: true, onClick: onGrantAccess) }
+                        // Spotify needs a one-time approval in the Spotify app; after that it reconnects by itself
+                        if !spotify.connected { ChipView(text: spotify.linked ? "Reconnect Spotify" : "Connect Spotify", highlight: !accessGranted, onClick: { spotify.link() }) }
+                        if !accessGranted { ChipView(text: "Apple Music", onClick: onGrantAccess) }
                         if let onAddWidget { ChipView(text: "+ Home widget", onClick: onAddWidget) }
                         ChipView(text: "? Tips", onClick: onShowTips)
                         ChipView(text: "Share", onClick: onShare)

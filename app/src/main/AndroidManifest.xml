@@ -6,6 +6,12 @@
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- Lyrics for The Daily Spin (lrclib.net). -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Built-in player for songs stored on the phone -->
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <application
         android:name=".RetroDeckApp"
@@ -30,6 +36,16 @@
         </activity>
 
         <!-- Reads the active media session (Spotify or any player) via the user-granted notification access. -->
+        <!-- Plays songs stored on the phone (lock screen / notification controls, background playback) -->
+        <service
+            android:name=".media.LocalPlaybackService"
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService" />
+            </intent-filter>
+        </service>
+
         <service
             android:name=".media.MediaListenerService"
             android:exported="false"

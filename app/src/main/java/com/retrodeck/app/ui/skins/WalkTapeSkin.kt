@@ -247,7 +247,7 @@ fun DrawScope.drawCassette(r: Rect, np: NowPlaying, progress: Float, t: Float, r
     val pen = Color(0xFF1B2A6B)
     val tMax = textRight - (label.left + w * 0.09f)
     text(if (np.hasTrack) np.title else "Mixtape Vol. 1", label.left + w * 0.09f, label.top + label.height * 0.28f, h * 0.12f, pen, Faces.cursive, maxWidth = tMax)
-    text(if (np.hasTrack) np.artist else "play something on Spotify", label.left + w * 0.09f, label.top + label.height * 0.48f, h * 0.085f, pen.copy(alpha = 0.85f), Faces.cursive, maxWidth = tMax)
+    text(if (np.hasTrack) np.artist else "play something", label.left + w * 0.09f, label.top + label.height * 0.48f, h * 0.085f, pen.copy(alpha = 0.85f), Faces.cursive, maxWidth = tMax)
     // window in the label showing reels
     val win = Rect(p(0.22f, 0.42f), p(0.78f, 0.62f))
     val winP = rrect(win, win.height / 2)

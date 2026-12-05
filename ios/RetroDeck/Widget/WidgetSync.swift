@@ -6,6 +6,8 @@ import WidgetKit
 /// Runs the widget's button intents inside the app (the extension has its own no-op version).
 enum WidgetActionHandler {
     @MainActor static func perform(_ action: WidgetAction) async {
+        // RetroDeck drops its Spotify link in the background, so a widget tap reconnects first
+        if SpotifyRemote.shared.linked { _ = await SpotifyRemote.shared.ensureConnected() }
         switch action {
         case .previous: PlayerRepository.shared.previous()
         case .playPause: PlayerRepository.shared.playPause()
@@ -29,6 +31,9 @@ final class WidgetSync {
     private var pending: DispatchWorkItem?
     private var ticker: Timer?
     private var lastSignature = ""
+    /// Whether a RetroDeck widget is on the home screen; nothing is drawn when there isn't one.
+    private var widgetInstalled = true
+    private var lastInstallCheck = Date.distantPast
 
     private init() {}
 
@@ -39,7 +44,7 @@ final class WidgetSync {
         SkinPrefs.shared.objectWillChange.sink(receiveValue: poke).store(in: &bag)
         LyricsRepository.shared.$state.sink(receiveValue: poke).store(in: &bag)
         BatteryMonitor.shared.$state.sink(receiveValue: poke).store(in: &bag)
-        ticker = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { _ in
+        ticker = Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { _ in
             Task { @MainActor in
                 if PlayerRepository.shared.state.isPlaying { WidgetSync.shared.render(force: true) }
             }
@@ -55,7 +60,24 @@ final class WidgetSync {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: work)
     }
 
+    /// Asks WidgetKit (at most once a minute) whether our widget is placed anywhere.
+    private func checkInstalled() {
+        guard Date().timeIntervalSince(lastInstallCheck) > 60 else { return }
+        lastInstallCheck = Date()
+        WidgetCenter.shared.getCurrentConfigurations { result in
+            let installed = (try? result.get())?.contains { $0.kind == WidgetStore.kind } ?? true
+            Task { @MainActor in
+                let wasInstalled = WidgetSync.shared.widgetInstalled
+                WidgetSync.shared.widgetInstalled = installed
+                if installed && !wasInstalled { WidgetSync.shared.render(force: true) }
+            }
+        }
+    }
+
     func render(force: Bool) {
+        checkInstalled()
+        // drawing the widget is a full-resolution render on the main thread: skip it when nobody can see it
+        guard widgetInstalled else { return }
         guard let imageURL = WidgetStore.imageURL, let layoutURL = WidgetStore.layoutURL else { return }
         let prefs = SkinPrefs.shared
         let skinId = prefs.skinId

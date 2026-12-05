@@ -109,7 +109,8 @@ private fun DailySpinDevice(env: SkinEnv) {
     val date = remember { SimpleDateFormat("EEEE, MMMM d, yyyy", Locale.US).format(Date()).uppercase() }
     val edition = remember(np.title, np.artist, np.album, np.durationMs) { NewsDesk.edition(np) }
     val flags by com.retrodeck.app.SkinPrefs.flags.collectAsState()
-    val lyricsMode = "ds_lyrics" in flags
+    // lyrics are on by default; "ds_story" means the reader switched to the made-up story instead
+    val lyricsMode = "ds_story" !in flags
     val lyrics by com.retrodeck.app.media.LyricsRepository.state.collectAsState()
     val geo = remember { PageGeometry() }
     // No lyrics for this song (or it's instrumental)? Print the regular paper instead, with a short note.
@@ -143,7 +144,7 @@ private fun DailySpinDevice(env: SkinEnv) {
         )
         val modeActs = listOf<() -> Unit>(
             { env.actions.toggleShuffle() }, { env.actions.cycleRepeat() },
-            { com.retrodeck.app.SkinPrefs.toggleFlag("ds_lyrics") }, { env.actions.openMenu() },
+            { com.retrodeck.app.SkinPrefs.toggleFlag("ds_story") }, { env.actions.openMenu() },
         )
         L.modes.forEachIndexed { i, r ->
             val active = (i == 0 && np.shuffle) || (i == 1 && np.repeat != com.retrodeck.app.media.Repeat.Off) || (i == 2 && lyricsMode)
@@ -281,7 +282,7 @@ private fun DrawScope.drawFrontPage(
     if (!np.hasTrack) {
         geo.photo = null
         y = paragraph("PRESSES IDLE: NO MUSIC REPORTED", headCol, u * 0.08f, Faces.serifBold, align = Align.Center, lead = 1.05f)
-        paragraph("Readers are urged to play a song on Spotify. Correspondents standing by.", Rect(headCol.left, y, headCol.right, headCol.bottom), u * 0.035f, Faces.serifItalic, align = Align.Center)
+        paragraph("Readers are urged to play a song, in any app. Correspondents standing by.", Rect(headCol.left, y, headCol.right, headCol.bottom), u * 0.035f, Faces.serifItalic, align = Align.Center)
         return
     }
     // headline: biggest size that fits in 3 lines
@@ -469,7 +470,7 @@ private fun DrawScope.drawDsWidget(f: WidgetFrame) {
     val headLines = wrap(t, tc.width, hs, Faces.serifBold)
     headLines.forEachIndexed { k, l -> text(l, tc.left, tc.top + hs + k * hs * 1.02f, hs, Ink, Faces.serifBold) }
     var y = tc.top + hs * (1.12f + (headLines.size - 1) * 1.02f) + u * 0.045f // room for the byline's ascenders
-    text(if (np.hasTrack) "By ${np.artist}" else "Play a song on Spotify", tc.left, y + u * 0.02f, u * 0.05f, Ink, Faces.serifItalic, maxWidth = tc.width)
+    text(if (np.hasTrack) "By ${np.artist}" else "Play a song in any app", tc.left, y + u * 0.02f, u * 0.05f, Ink, Faces.serifItalic, maxWidth = tc.width)
     y += u * 0.06f
     rule(tc.left, tc.right, y, 1f)
     y += u * 0.015f

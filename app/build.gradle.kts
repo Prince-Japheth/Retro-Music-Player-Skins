@@ -50,6 +50,9 @@ dependencies {
     implementation("androidx.window:window:1.3.0")
     implementation("androidx.glance:glance-appwidget:1.1.1")
     implementation("androidx.media:media:1.7.0")
+    // the built-in player for songs stored on the phone
+    implementation("androidx.media3:media3-exoplayer:1.5.1")
+    implementation("androidx.media3:media3-session:1.5.1")
     implementation("androidx.palette:palette-ktx:1.0.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 }

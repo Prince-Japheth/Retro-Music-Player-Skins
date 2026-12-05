@@ -18,14 +18,31 @@
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
 	<string>$(MARKETING_VERSION)</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.retrodeck.app</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>retrodeck</string>
+			</array>
+		</dict>
+	</array>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>spotify</string>
+	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSAppleMusicUsageDescription</key>
 	<string>RetroDeck reads the now-playing track and controls playback from your music player.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>RetroDeck uses audio levels to drive EQ bars, VU needles, woofers, and the pocket pet's dance. Nothing is recorded, saved, or sent.</string>
+	<key>SpotifyClientID</key>
+	<string>$(SPOTIFY_CLIENT_ID)</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
@@ -57,4 +74,3 @@
 	<false/>
 </dict>
 </plist>
-

@@ -16,6 +16,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -115,6 +116,7 @@ fun PlayerScreen(
 ) {
     val context = LocalContext.current
     var pickerOpen by rememberSaveable { mutableStateOf(false) }
+    var libraryOpen by rememberSaveable { mutableStateOf(false) }
     var menuAnchor by remember { mutableStateOf<Rect?>(null) }
     var artAnchor by remember { mutableStateOf<Rect?>(null) }
     val flags by SkinPrefs.flags.collectAsState()
@@ -160,8 +162,8 @@ fun PlayerScreen(
 
     // First-run flow: notification access → visualizer permission → this skin's tips.
     when {
-        pickerOpen -> Unit
-        !accessGranted && !np.hasTrack -> Onboarding(onGrantAccess)
+        pickerOpen || libraryOpen -> Unit
+        !accessGranted && !np.hasTrack -> Onboarding(onGrantAccess, onLibrary = { libraryOpen = true })
         !audioGranted && "asked_audio" !in flags -> AudioPrompt(
             onAllow = { SkinPrefs.setFlag("asked_audio", true); onRequestAudio() },
             onSkip = { SkinPrefs.setFlag("asked_audio", true) },
@@ -192,12 +194,18 @@ fun PlayerScreen(
             onGrantAccess = onGrantAccess,
             onShowTips = { SkinPrefs.setFlag("tips_$skinId", false); pickerOpen = false },
             onShare = { shareApp(context) },
+            onOpenLibrary = { pickerOpen = false; libraryOpen = true },
         )
+    }
+
+    AnimatedVisibility(libraryOpen, enter = fadeIn() + slideInVertically { it / 3 }, exit = fadeOut() + slideOutVertically { it / 3 }) {
+        BackHandler { libraryOpen = false }
+        LibrarySheet(np, onDismiss = { libraryOpen = false })
     }
 }
 
 @Composable
-private fun Chip(text: String, modifier: Modifier = Modifier, highlight: Boolean = false, onClick: () -> Unit) {
+internal fun Chip(text: String, modifier: Modifier = Modifier, highlight: Boolean = false, onClick: () -> Unit) {
     Box(
         modifier
             .clip(RoundedCornerShape(50))
@@ -228,13 +236,13 @@ private fun Card(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun PrimaryButton(text: String, onClick: () -> Unit) = Box(
+internal fun PrimaryButton(text: String, onClick: () -> Unit) = Box(
     Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFFFF5A36)).clickable(onClick = onClick).padding(vertical = 14.dp),
     contentAlignment = Alignment.Center,
 ) { Txt(text, TextStyle(color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)) }
 
 @Composable
-private fun SecondaryButton(text: String, onClick: () -> Unit) = Box(
+internal fun SecondaryButton(text: String, onClick: () -> Unit) = Box(
     Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).border(1.dp, Color(0xFF3A3C44), RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(vertical = 14.dp),
     contentAlignment = Alignment.Center,
 ) { Txt(text, TextStyle(color = Color.White, fontSize = 15.sp)) }
@@ -243,14 +251,16 @@ private val Body = TextStyle(color = Color(0xFFCFD2DA), fontSize = 15.sp, textAl
 private val Small = TextStyle(color = Color(0xFF8E93A0), fontSize = 13.sp, textAlign = TextAlign.Center, lineHeight = 18.sp)
 
 @Composable
-private fun Onboarding(onGrant: () -> Unit) = Card {
+private fun Onboarding(onGrant: () -> Unit, onLibrary: () -> Unit) = Card {
     Txt("RetroDeck", TextStyle(color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Black))
     Spacer(Modifier.height(10.dp))
-    Txt("Play music in Spotify (or any player) and your phone becomes a retro device you can actually press, spin and scrub.", Body, maxLines = 6)
+    Txt("Play music in any app, or your own songs right here, and your phone becomes a retro device you can actually press, spin and scrub.", Body, maxLines = 6)
     Spacer(Modifier.height(10.dp))
     Txt("To see what's playing, Android needs you to allow notification access. RetroDeck only reads the now-playing card — never your messages.", Small, maxLines = 6)
     Spacer(Modifier.height(20.dp))
     PrimaryButton("Allow access", onGrant)
+    Spacer(Modifier.height(10.dp))
+    SecondaryButton("Play songs on this phone", onLibrary)
 }
 
 @Composable
@@ -393,6 +403,7 @@ private fun SkinPicker(
     onGrantAccess: () -> Unit,
     onShowTips: () -> Unit,
     onShare: () -> Unit,
+    onOpenLibrary: () -> Unit,
 ) {
     var editing by remember { mutableStateOf<String?>(null) }
     val artImg = remember(art) { art?.asImageBitmap() }
@@ -416,8 +427,9 @@ private fun SkinPicker(
                 .padding(16.dp),
         ) {
             Txt("Choose your device", TextStyle(color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Black))
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!accessGranted) Chip("Connect music", highlight = true, onClick = onGrantAccess)
+                Chip("My music", onClick = onOpenLibrary)
                 if (onAddWidget != null) Chip("+ Home widget", onClick = onAddWidget)
                 Chip("? Tips", onClick = onShowTips)
                 Chip("Share", onClick = onShare)
@@ -609,7 +621,7 @@ private fun shareApp(context: android.content.Context) {
     val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
         type = "text/plain"
         putExtra(android.content.Intent.EXTRA_SUBJECT, "RetroDeck")
-        putExtra(android.content.Intent.EXTRA_TEXT, "Turn your phone into a retro music player — click wheels, cassettes, Game-style handhelds and more, for whatever you're playing on Spotify. Get RetroDeck: $link")
+        putExtra(android.content.Intent.EXTRA_TEXT, "Turn your phone into a retro music player — click wheels, cassettes, Game-style handhelds and more, for whatever you're playing. Get RetroDeck: $link")
     }
     context.startActivity(android.content.Intent.createChooser(send, "Share RetroDeck").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
 }

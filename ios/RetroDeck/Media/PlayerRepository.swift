@@ -45,9 +45,57 @@ final class PlayerRepository: ObservableObject {
     func refreshAccess() {
         let status = MPMediaLibrary.authorizationStatus()
         let userGranted = SkinPrefs.shared.flag("granted_media_access")
-        accessGranted = (status == .authorized) || userGranted
+        accessGranted = (status == .authorized) || userGranted || SpotifyRemote.shared.linked
         if status == .authorized {
             attachSystemPlayer()
+        }
+    }
+
+    // MARK: - Spotify (via SpotifyRemote)
+
+    /// Spotify is the source while its App Remote connection is up.
+    private var spotifyActive: Bool { SpotifyRemote.shared.connected }
+
+    func applySpotify(title: String, artist: String, album: String, uri: String, isPlaying: Bool, durationMs: Int64,
+                      positionMs: Int64, speed: Float, shuffle: Bool, repeatMode: RepeatMode) {
+        usingDemoQueue = false
+        accessGranted = true
+        if uri != lastTrackKey {
+            lastTrackKey = uri
+            serial += 1
+        }
+        state = NowPlaying(
+            title: title,
+            artist: artist,
+            album: album,
+            art: state.trackSerial == serial ? state.art : nil,
+            isPlaying: isPlaying,
+            durationMs: durationMs,
+            positionMs: positionMs,
+            positionSampledAt: elapsedRealtimeMs(),
+            speed: speed,
+            sourcePackage: "com.spotify.music",
+            sourceLabel: "Spotify",
+            trackSerial: serial,
+            shuffle: shuffle,
+            repeatMode: repeatMode
+        )
+    }
+
+    func applySpotifyArt(_ image: UIImage, uri: String) {
+        guard uri == lastTrackKey else { return }
+        state.art = ArtCache.shared.shrink(image)
+    }
+
+    /// Lost Spotify: fall back to the Music app if it has something, otherwise keep the last track shown, paused.
+    func spotifyDisconnected() {
+        guard state.sourcePackage == "com.spotify.music" else { return }
+        if systemPlayer.nowPlayingItem != nil {
+            publishFromSystemPlayer()
+        } else {
+            state.positionMs = state.livePosition()
+            state.positionSampledAt = elapsedRealtimeMs()
+            state.isPlaying = false
         }
     }
 
@@ -105,6 +153,7 @@ final class PlayerRepository: ObservableObject {
     }
 
     private func publishFromSystemPlayer() {
+        if spotifyActive { return }
         guard let item = systemPlayer.nowPlayingItem else {
             if !usingDemoQueue {
                 state = .empty
@@ -152,29 +201,34 @@ final class PlayerRepository: ObservableObject {
 
     // MARK: - Transport Commands
 
+    /// The Music app has the current track (and Spotify isn't the source).
+    private var musicAppActive: Bool { !spotifyActive && systemPlayer.nowPlayingItem != nil && !usingDemoQueue }
+
     func playPause() {
-        if systemPlayer.nowPlayingItem != nil && !usingDemoQueue {
+        if spotifyActive { SpotifyRemote.shared.playPause(); return }
+        if musicAppActive {
             if state.isPlaying { systemPlayer.pause() } else { systemPlayer.play() }
             publishFromSystemPlayer()
             return
         }
-        if !state.hasTrack {
-            activateDemoTrack(playing: true)
+        if usingDemoQueue {
+            state.positionMs = state.livePosition()
+            state.positionSampledAt = elapsedRealtimeMs()
+            state.isPlaying.toggle()
             return
         }
-        let live = state.livePosition()
-        state.positionMs = live
-        state.positionSampledAt = elapsedRealtimeMs()
-        state.isPlaying.toggle()
+        // nothing connected yet: Play wakes Spotify if the user linked it before
+        SpotifyRemote.shared.reconnect()
     }
 
     func pause() {
-        if systemPlayer.nowPlayingItem != nil && !usingDemoQueue {
+        if spotifyActive { if state.isPlaying { SpotifyRemote.shared.playPause() }; return }
+        if musicAppActive {
             systemPlayer.pause()
             publishFromSystemPlayer()
             return
         }
-        if state.hasTrack {
+        if usingDemoQueue && state.hasTrack {
             state.positionMs = state.livePosition()
             state.positionSampledAt = elapsedRealtimeMs()
             state.isPlaying = false
@@ -182,34 +236,37 @@ final class PlayerRepository: ObservableObject {
     }
 
     func next() {
-        if systemPlayer.nowPlayingItem != nil && !usingDemoQueue {
+        if spotifyActive { SpotifyRemote.shared.next(); return }
+        if musicAppActive {
             systemPlayer.skipToNextItem()
             publishFromSystemPlayer()
             return
         }
+        guard usingDemoQueue else { return }
         demoIndex = (demoIndex + 1) % demoQueue.count
-        activateDemoTrack(playing: state.isPlaying || !state.hasTrack)
+        activateDemoTrack(playing: state.isPlaying)
         state.positionMs = 0
         state.positionSampledAt = elapsedRealtimeMs()
     }
 
     func previous() {
-        if systemPlayer.nowPlayingItem != nil && !usingDemoQueue {
+        if spotifyActive { SpotifyRemote.shared.previous(); return }
+        if musicAppActive {
             systemPlayer.skipToPreviousItem()
             publishFromSystemPlayer()
             return
         }
+        guard usingDemoQueue else { return }
         demoIndex = (demoIndex - 1 + demoQueue.count) % demoQueue.count
-        activateDemoTrack(playing: state.isPlaying || !state.hasTrack)
+        activateDemoTrack(playing: state.isPlaying)
         state.positionMs = 0
         state.positionSampledAt = elapsedRealtimeMs()
     }
 
     func toggleShuffle() {
         let on = !state.shuffle
-        if systemPlayer.nowPlayingItem != nil && !usingDemoQueue {
-            systemPlayer.shuffleMode = on ? .songs : .off
-        }
+        if spotifyActive { SpotifyRemote.shared.setShuffle(on) }
+        else if musicAppActive { systemPlayer.shuffleMode = on ? .songs : .off }
         state.shuffle = on
     }
 
@@ -219,7 +276,9 @@ final class PlayerRepository: ObservableObject {
         case .all: .one
         case .one: .off
         }
-        if systemPlayer.nowPlayingItem != nil && !usingDemoQueue {
+        if spotifyActive {
+            SpotifyRemote.shared.setRepeat(next)
+        } else if musicAppActive {
             systemPlayer.repeatMode = switch next {
             case .off: .none
             case .all: .all
@@ -231,9 +290,8 @@ final class PlayerRepository: ObservableObject {
 
     func seekTo(_ positionMs: Int64) {
         let target: Int64 = state.durationMs > 0 ? min(max(0, positionMs), state.durationMs) : max(0, positionMs)
-        if systemPlayer.nowPlayingItem != nil && !usingDemoQueue {
-            systemPlayer.currentPlaybackTime = TimeInterval(target) / 1000.0
-        }
+        if spotifyActive { SpotifyRemote.shared.seek(to: target) }
+        else if musicAppActive { systemPlayer.currentPlaybackTime = TimeInterval(target) / 1000.0 }
         state.positionMs = target
         state.positionSampledAt = elapsedRealtimeMs()
     }

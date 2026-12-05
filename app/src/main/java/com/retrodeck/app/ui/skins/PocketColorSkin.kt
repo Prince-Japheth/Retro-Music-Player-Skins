@@ -395,7 +395,7 @@ fun DrawScope.drawPocketColorLcd(np: NowPlaying, pos: Long, art: ImageBitmap?, t
             drawPixelText(title, Offset(box2.left - off, box2.top), vp, LcdInk)
             if (off > 0f) drawPixelText(title, Offset(box2.left - off + tw + box2.width * 0.35f, box2.top), vp, LcdInk)
         }
-        val artist = PixelFont.clean(if (np.hasTrack) np.artist else "Open Spotify")
+        val artist = PixelFont.clean(if (np.hasTrack) np.artist else "Play any song")
         // long artist names scroll like the title instead of being cut off
         val aw = PixelFont.width(artist, vp)
         val abox = r(9f, 94f, 142f, 8f)

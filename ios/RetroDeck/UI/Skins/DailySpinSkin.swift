@@ -109,7 +109,8 @@ private struct DailySpinDevice: View {
         let rawImg = np.art?.cgImage
         let dateStr = Self.dateFormatter.string(from: Date()).uppercased()
         let edition = NewsDesk.edition(np)
-        let lyricsMode = prefs.flag("ds_lyrics")
+        // lyrics are on by default; "ds_story" means the reader switched to the made-up story instead
+        let lyricsMode = !prefs.flag("ds_story")
         let lyrics = lyricsRepo.state
         let thisSong = lyrics.key == LyricsRepository.keyOf(title: np.title, artist: np.artist)
         let noWords = thisSong && (lyrics.status == .missing || lyrics.status == .instrumental)
@@ -168,7 +169,7 @@ private struct DailySpinDevice: View {
             let modeActs: [() -> Void] = [
                 { env.actions.toggleShuffle() },
                 { env.actions.cycleRepeat() },
-                { prefs.toggleFlag("ds_lyrics") },
+                { prefs.toggleFlag("ds_story") },
                 { env.actions.openMenu() },
             ]
             ForEach(0..<4, id: \.self) { i in

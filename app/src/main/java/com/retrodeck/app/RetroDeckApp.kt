@@ -128,7 +128,7 @@ object SkinPrefs {
 
     private const val FLAGS = "flags"
     private val _flags = MutableStateFlow<Set<String>>(emptySet())
-    /** Small on/off settings: "raw_<skin>" (plain cover art), "tips_<skin>" (tips seen), "ds_lyrics" (newspaper prints lyrics). */
+    /** Small on/off settings: "raw_<skin>" (plain cover art), "tips_<skin>" (tips seen), "ds_story" (newspaper shows its story instead of the lyrics, which are the default). */
     val flags: StateFlow<Set<String>> = _flags.asStateFlow()
 
     fun flag(key: String) = key in _flags.value

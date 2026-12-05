@@ -60,6 +60,16 @@ object PlayerRepository {
         if (!connected) attach(null, null)
     }
 
+    /**
+     * RetroDeck's own player (songs on the phone). With notification access the listener already watches every
+     * session, ours included; without it, ours is attached directly so the skins still show it.
+     */
+    internal fun attachOwn(context: Context, token: android.media.session.MediaSession.Token) {
+        appContext = context.applicationContext
+        if (_listenerConnected.value) return
+        attach(MediaController(context.applicationContext, token), "RetroDeck")
+    }
+
     internal fun attach(controller: MediaController?, label: String?) {
         if (controller?.sessionToken != this.controller?.sessionToken) {
             compat?.unregisterCallback(compatCallback)

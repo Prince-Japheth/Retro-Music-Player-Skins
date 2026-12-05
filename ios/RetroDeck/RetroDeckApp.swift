@@ -16,7 +16,7 @@ final class SkinPrefs: ObservableObject {
     @Published private(set) var skinId: String = SkinPrefs.defaultSkin
     @Published private(set) var variants: [String: Int] = [:]
     @Published private(set) var customColors: [String: Int32] = [:]
-    /// Small on/off settings: "raw_<skin>" (plain cover art), "tips_<skin>" (tips seen), "ds_lyrics" (newspaper prints lyrics).
+    /// Small on/off settings: "raw_<skin>" (plain cover art), "tips_<skin>" (tips seen), "ds_story" (newspaper shows its story instead of the lyrics, which are the default).
     @Published private(set) var flags: Set<String> = []
 
     private init() {
@@ -77,6 +77,7 @@ struct RetroDeckApp: App {
     @StateObject private var player = PlayerRepository.shared
     @StateObject private var prefs = SkinPrefs.shared
     @StateObject private var battery = BatteryMonitor.shared
+    @StateObject private var spotify = SpotifyRemote.shared
     @Environment(\.scenePhase) private var scenePhase
 
     @State private var audioGranted = AudioAnalyzer.shared.hasPermission()
@@ -101,6 +102,11 @@ struct RetroDeckApp: App {
                 onAddWidget: { widgetHelp = true }
             )
             // iOS doesn't let apps place widgets themselves, so the chip explains where to find it
+            .alert("Spotify", isPresented: Binding(get: { spotify.problem != nil }, set: { if !$0 { spotify.problem = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(spotify.problem ?? "")
+            }
             .alert("Add the RetroDeck widget", isPresented: $widgetHelp) {
                 Button("OK", role: .cancel) {}
             } message: {
@@ -117,9 +123,14 @@ struct RetroDeckApp: App {
                 syncAudioAnalyzer(playing: player.state.isPlaying)
                 syncLyricsIfNeeded()
                 WidgetSync.shared.start()
+                SpotifyRemote.shared.reconnect()
             }
+            // Spotify sends the user back here after they approve RetroDeck
+            .onOpenURL { url in _ = SpotifyRemote.shared.handle(url: url) }
             .onChange(of: scenePhase) { _, phase in
+                if phase == .background { SpotifyRemote.shared.suspend() }
                 if phase == .active {
+                    SpotifyRemote.shared.reconnect()
                     UIApplication.shared.isIdleTimerDisabled = true
                     player.refreshAccess()
                     audioGranted = AudioAnalyzer.shared.hasPermission()
