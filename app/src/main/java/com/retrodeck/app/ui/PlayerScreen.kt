@@ -257,6 +257,8 @@ private fun Onboarding(onGrant: () -> Unit, onLibrary: () -> Unit) = Card {
     Txt("Play music in any app, or your own songs right here, and your phone becomes a retro device you can actually press, spin and scrub.", Body, maxLines = 6)
     Spacer(Modifier.height(10.dp))
     Txt("To see what's playing, Android needs you to allow notification access. RetroDeck only reads the now-playing card — never your messages.", Small, maxLines = 6)
+    Spacer(Modifier.height(6.dp))
+    PrivacyLink()
     Spacer(Modifier.height(20.dp))
     PrimaryButton("Allow access", onGrant)
     Spacer(Modifier.height(10.dp))
@@ -270,10 +272,22 @@ private fun AudioPrompt(onAllow: () -> Unit, onSkip: () -> Unit) = Card {
     Txt("EQ bars, VU needles, boombox woofers and the pocket pet's dance all react to the real sound — not random wiggles.", Body, maxLines = 6)
     Spacer(Modifier.height(10.dp))
     Txt("Android calls this a microphone/audio permission. RetroDeck only reads the level of what your phone is playing; nothing is recorded, saved or sent.", Small, maxLines = 6)
+    Spacer(Modifier.height(6.dp))
+    PrivacyLink()
     Spacer(Modifier.height(20.dp))
     PrimaryButton("Allow", onAllow)
     Spacer(Modifier.height(10.dp))
     SecondaryButton("Not now", onSkip)
+}
+
+@Composable
+private fun PrivacyLink() {
+    val context = LocalContext.current
+    val url = "https://alvistech.vercel.app/retrodeck/privacy"
+    Txt("Privacy policy", TextStyle(color = Color(0xFFFFB13B), fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
+        modifier = Modifier.clickable {
+            context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+        })
 }
 
 /**
