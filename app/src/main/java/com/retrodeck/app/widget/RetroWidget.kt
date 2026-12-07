@@ -189,14 +189,26 @@ class RetroWidget : GlanceAppWidget(errorUiLayout = R.layout.widget_preview) {
         fun buildPreviewRemoteViews(context: Context): RemoteViews {
             val rv = RemoteViews(context.packageName, R.layout.widget_preview)
             runCatching {
-                val np = PlayerRepository.state.value
+                val rawNp = PlayerRepository.state.value
                 val skinId = SkinPrefs.skinId.value
                 val skin = SkinCatalog.byId(skinId)
                 val variant = SkinPrefs.variantOf(skin.id)
+                val np = if (rawNp.hasTrack) {
+                    rawNp
+                } else {
+                    NowPlaying(
+                        title = skin.name,
+                        artist = skin.inspiredBy,
+                        album = "RetroDeck",
+                        isPlaying = true,
+                        positionMs = 68_000L,
+                        durationMs = 204_000L,
+                    )
+                }
                 val custom = com.retrodeck.app.ui.skins.resolveBodyColor(variant, SkinPrefs.customColors.value[skin.id], np.art)
                 val rawArt = "raw_${skin.id}" in SkinPrefs.flags.value
-                val w = 640f
-                val h = 256f
+                val w = 560f
+                val h = 224f
                 val geo = skin.widgetLayout(w, h)
                 val frame = WidgetFrame(np, variant, np.art, geo, battery = BatteryMonitor.state.value, custom = custom, rawArt = rawArt)
                 val img = ImageBitmap(w.toInt(), h.toInt())
@@ -206,6 +218,34 @@ class RetroWidget : GlanceAppWidget(errorUiLayout = R.layout.widget_preview) {
                 rv.setImageViewBitmap(R.id.preview_image, img.asAndroidBitmap())
             }
             return rv
+        }
+
+        fun pushSystemPreviewIfNeeded(context: Context, rv: RemoteViews? = null, force: Boolean = false) {
+            if (android.os.Build.VERSION.SDK_INT < 35) return
+            runCatching {
+                val mgr = android.appwidget.AppWidgetManager.getInstance(context)
+                val provider = android.content.ComponentName(context, RetroWidgetReceiver::class.java)
+                val skinId = SkinPrefs.skinId.value
+                val skin = SkinCatalog.byId(skinId)
+                val variant = SkinPrefs.variantOf(skin.id)
+                val customArgb = SkinPrefs.customColors.value[skin.id]
+                val rawArt = "raw_${skin.id}" in SkinPrefs.flags.value
+                val sig = "${skin.id}:$variant:${customArgb ?: 0}:$rawArt"
+                val prefs = context.getSharedPreferences("widget_preview_meta", Context.MODE_PRIVATE)
+                val lastSig = prefs.getString("last_preview_sig", null)
+                val hasGenerated = mgr.getInstalledProvidersForPackage(context.packageName, null)
+                    .firstOrNull { it.provider == provider }
+                    ?.let { (it.generatedPreviewCategories and android.appwidget.AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN) != 0 }
+                    ?: false
+                if (!hasGenerated || sig != lastSig || (force && sig != lastSig)) {
+                    val ok = mgr.setWidgetPreview(
+                        provider,
+                        android.appwidget.AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN,
+                        rv ?: buildPreviewRemoteViews(context),
+                    )
+                    if (ok) prefs.edit().putString("last_preview_sig", sig).apply()
+                }
+            }
         }
     }
 }

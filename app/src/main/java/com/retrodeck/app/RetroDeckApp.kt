@@ -48,16 +48,14 @@ class RetroDeckApp : Application() {
                 .debounce(250)
                 .collect {
                     runCatching { RetroWidget().updateAll(this@RetroDeckApp) }
-                    if (android.os.Build.VERSION.SDK_INT >= 35) {
-                        runCatching {
-                            android.appwidget.AppWidgetManager.getInstance(this@RetroDeckApp).setWidgetPreview(
-                                android.content.ComponentName(this@RetroDeckApp, com.retrodeck.app.widget.RetroWidgetReceiver::class.java),
-                                android.appwidget.AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN,
-                                RetroWidget.buildPreviewRemoteViews(this@RetroDeckApp),
-                            )
-                        }
-                    }
                 }
+        }
+        // Keep Android 15+ widget-picker preview synced to skin/colorway changes without burning rate limits.
+        scope.launch {
+            combine(SkinPrefs.skinId, SkinPrefs.variants, SkinPrefs.customColors) { s, v, c -> Triple(s, v[s], c[s]) }
+                .distinctUntilChanged()
+                .debounce(1_500)
+                .collect { RetroWidget.pushSystemPreviewIfNeeded(this@RetroDeckApp) }
         }
         // The visualizer analyzer runs only while music plays.
         scope.launch {

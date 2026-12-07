@@ -113,8 +113,10 @@ class MainActivity : ComponentActivity() {
     private fun pinWidget() {
         val mgr = AppWidgetManager.getInstance(this)
         val provider = ComponentName(this, RetroWidgetReceiver::class.java)
+        val preview = com.retrodeck.app.widget.RetroWidget.buildPreviewRemoteViews(this)
+        com.retrodeck.app.widget.RetroWidget.pushSystemPreviewIfNeeded(this, preview, force = true)
         val extras = Bundle().apply {
-            putParcelable(AppWidgetManager.EXTRA_APPWIDGET_PREVIEW, com.retrodeck.app.widget.RetroWidget.buildPreviewRemoteViews(this@MainActivity))
+            putParcelable(AppWidgetManager.EXTRA_APPWIDGET_PREVIEW, preview)
         }
         runCatching { mgr.requestPinAppWidget(provider, extras, null) }
             .onFailure { mgr.requestPinAppWidget(provider, null, null) }
