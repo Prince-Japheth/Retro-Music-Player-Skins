@@ -46,7 +46,18 @@ class RetroDeckApp : Application() {
             ) { a, f, l -> listOf(a, f, l.key, l.status) }
                 .distinctUntilChanged()
                 .debounce(250)
-                .collect { runCatching { RetroWidget().updateAll(this@RetroDeckApp) } }
+                .collect {
+                    runCatching { RetroWidget().updateAll(this@RetroDeckApp) }
+                    if (android.os.Build.VERSION.SDK_INT >= 35) {
+                        runCatching {
+                            android.appwidget.AppWidgetManager.getInstance(this@RetroDeckApp).setWidgetPreview(
+                                android.content.ComponentName(this@RetroDeckApp, com.retrodeck.app.widget.RetroWidgetReceiver::class.java),
+                                android.appwidget.AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN,
+                                RetroWidget.buildPreviewRemoteViews(this@RetroDeckApp),
+                            )
+                        }
+                    }
+                }
         }
         // The visualizer analyzer runs only while music plays.
         scope.launch {

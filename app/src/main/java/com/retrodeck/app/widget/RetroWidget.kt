@@ -55,7 +55,7 @@ import com.retrodeck.app.ui.skins.WidgetFrame
  * so the device is painted into a bitmap with the same renderer the app uses, and invisible tap
  * targets are laid exactly over its buttons.
  */
-class RetroWidget : GlanceAppWidget() {
+class RetroWidget : GlanceAppWidget(errorUiLayout = R.layout.widget_preview) {
 
     // Exact: the bitmap and its tap targets must be laid out at the widget's real size, or they drift apart.
     override val sizeMode = SizeMode.Exact
@@ -81,9 +81,11 @@ class RetroWidget : GlanceAppWidget() {
         val context = LocalContext.current
         val density = context.resources.displayMetrics.density
         // Render at device resolution, capped so the bitmap stays within RemoteViews limits.
-        val pxPerDp = minOf(density, 900f / size.width.value)
-        val w = size.width.value * pxPerDp
-        val h = size.height.value * pxPerDp
+        val safeW = size.width.value.takeIf { it.isFinite() && it > 10f } ?: 300f
+        val safeH = size.height.value.takeIf { it.isFinite() && it > 10f } ?: 125f
+        val pxPerDp = minOf(density, 800f / safeW, 420f / safeH).coerceAtLeast(0.5f)
+        val w = (safeW * pxPerDp).coerceAtLeast(64f)
+        val h = (safeH * pxPerDp).coerceAtLeast(64f)
         val geo = skin.widgetLayout(w, h)
         val battery by BatteryMonitor.state.collectAsState()
         val base = WidgetFrame(np, variant, np.art, geo, battery = battery, custom = custom, rawArt = "raw_${skin.id}" in flags)
@@ -94,21 +96,29 @@ class RetroWidget : GlanceAppWidget() {
         Box(GlanceModifier.fillMaxSize().clickable(actionStartActivity<MainActivity>())) {
             Image(ImageProvider(bmp), describe(np, skin), GlanceModifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
             loops.forEach { (region, list) ->
-                val rv = RemoteViews(context.packageName, R.layout.widget_flipper)
-                rv.removeAllViews(R.id.flipper) // the launcher reuses flippers; drop the previous frames
-                list.forEach { f ->
-                    val fv = RemoteViews(context.packageName, R.layout.widget_frame)
-                    fv.setImageViewBitmap(R.id.frame, f)
-                    rv.addView(R.id.flipper, fv)
-                }
-                Box(GlanceModifier.padding(start = (region.left / pxPerDp).dp, top = (region.top / pxPerDp).dp)) {
-                    AndroidRemoteViews(rv, GlanceModifier.size((region.width / pxPerDp).dp, (region.height / pxPerDp).dp))
+                val rw = (region.width / pxPerDp)
+                val rh = (region.height / pxPerDp)
+                if (rw.isFinite() && rh.isFinite() && rw >= 1f && rh >= 1f) {
+                    val rv = RemoteViews(context.packageName, R.layout.widget_flipper)
+                    rv.removeAllViews(R.id.flipper) // the launcher reuses flippers; drop the previous frames
+                    list.forEach { f ->
+                        val fv = RemoteViews(context.packageName, R.layout.widget_frame)
+                        fv.setImageViewBitmap(R.id.frame, f)
+                        rv.addView(R.id.flipper, fv)
+                    }
+                    Box(GlanceModifier.padding(start = (region.left / pxPerDp).coerceAtLeast(0f).dp, top = (region.top / pxPerDp).coerceAtLeast(0f).dp)) {
+                        AndroidRemoteViews(rv, GlanceModifier.size(rw.dp, rh.dp))
+                    }
                 }
             }
             val actions: List<Action> = listOf(actionRunCallback<PreviousAction>(), actionRunCallback<PlayPauseAction>(), actionRunCallback<NextAction>())
             geo.buttons.take(3).forEachIndexed { i, r ->
-                Box(GlanceModifier.padding(start = (r.left / pxPerDp).dp, top = (r.top / pxPerDp).dp)) {
-                    Box(GlanceModifier.size((r.width / pxPerDp).dp, (r.height / pxPerDp).dp).clickable(actions[i])) {}
+                val bw = r.width / pxPerDp
+                val bh = r.height / pxPerDp
+                if (bw.isFinite() && bh.isFinite() && bw >= 1f && bh >= 1f) {
+                    Box(GlanceModifier.padding(start = (r.left / pxPerDp).coerceAtLeast(0f).dp, top = (r.top / pxPerDp).coerceAtLeast(0f).dp)) {
+                        Box(GlanceModifier.size(bw.dp, bh.dp).clickable(actions[i])) {}
+                    }
                 }
             }
         }
@@ -130,8 +140,8 @@ class RetroWidget : GlanceAppWidget() {
         }
         val dm = context.resources.displayMetrics
         // System cap is screen-size x 4 bytes x 1.5. Glance sends the widget for portrait *and* landscape,
-        // so each copy gets well under half of it.
-        val budget = dm.widthPixels.toLong() * dm.heightPixels * 4 * 3 / 2 * 4 / 10
+        // so keep each orientation well under half of it.
+        val budget = minOf(2_200_000L, dm.widthPixels.toLong() * dm.heightPixels * 4 * 3 / 2 / 4)
         val room = (budget - w.toLong() * h.toLong() * 4).coerceAtLeast(0)
         val need = anims.indices.sumOf { i -> regions[i].width.toLong() * regions[i].height.toLong() * 4 * anims[i].frames }
         if (need <= 0) return emptyList()
@@ -173,6 +183,30 @@ class RetroWidget : GlanceAppWidget() {
             skin.widget(this, frame)
         }
         return img.asAndroidBitmap()
+    }
+
+    companion object {
+        fun buildPreviewRemoteViews(context: Context): RemoteViews {
+            val rv = RemoteViews(context.packageName, R.layout.widget_preview)
+            runCatching {
+                val np = PlayerRepository.state.value
+                val skinId = SkinPrefs.skinId.value
+                val skin = SkinCatalog.byId(skinId)
+                val variant = SkinPrefs.variantOf(skin.id)
+                val custom = com.retrodeck.app.ui.skins.resolveBodyColor(variant, SkinPrefs.customColors.value[skin.id], np.art)
+                val rawArt = "raw_${skin.id}" in SkinPrefs.flags.value
+                val w = 640f
+                val h = 256f
+                val geo = skin.widgetLayout(w, h)
+                val frame = WidgetFrame(np, variant, np.art, geo, battery = BatteryMonitor.state.value, custom = custom, rawArt = rawArt)
+                val img = ImageBitmap(w.toInt(), h.toInt())
+                CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(img), Size(w, h)) {
+                    skin.widget(this, frame)
+                }
+                rv.setImageViewBitmap(R.id.preview_image, img.asAndroidBitmap())
+            }
+            return rv
+        }
     }
 }
 
