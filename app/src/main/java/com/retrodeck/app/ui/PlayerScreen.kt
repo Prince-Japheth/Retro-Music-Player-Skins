@@ -491,17 +491,18 @@ private fun SkinPicker(
             .background(Color.Black.copy(alpha = 0.78f))
             .clickable(remember { MutableInteractionSource() }, null, onClick = onDismiss)
             .safeDrawingPadding()
-            .padding(12.dp),
+            .padding(horizontal = 8.dp, vertical = 12.dp),
         contentAlignment = Alignment.BottomCenter,
     ) {
         Column(
             Modifier
                 .widthIn(max = 760.dp)
+                .fillMaxWidth()
                 .heightIn(max = 760.dp)
                 .clip(RoundedCornerShape(24.dp))
                 .background(Color(0xFF16171B))
                 .clickable(remember { MutableInteractionSource() }, null) {}
-                .padding(16.dp),
+                .padding(14.dp),
         ) {
             Txt("Choose your device", TextStyle(color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Black))
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -522,7 +523,7 @@ private fun SkinPicker(
             LaunchedEffect(currentTop) { if (currentTop > 0) scroll.scrollTo(currentTop) }
             Box(Modifier.weight(1f, fill = false).verticalScroll(scroll)) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                EqualHeightGrid(minCell = 160.dp, spacing = 10.dp) {
+                EqualHeightGrid(minCell = 148.dp, spacing = 8.dp) {
                 SkinCatalog.all.forEach { s ->
                     val selected = s.id == current
                     val v = variants[s.id] ?: 0
@@ -533,43 +534,43 @@ private fun SkinPicker(
                             .background(Color(0xFF22242A))
                             .border(2.dp, if (selected) Color(0xFFFF5A36) else Color.Transparent, RoundedCornerShape(16.dp))
                             .clickable { onPick(s.id) }
-                            .padding(12.dp),
+                            .padding(10.dp),
                     ) {
-                        Txt(s.name, TextStyle(color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold))
+                        Txt(s.name, TextStyle(color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold))
                         Txt("${s.inspiredBy} · ${s.era}", TextStyle(color = Color(0xFF8E93A0), fontSize = 11.sp), maxLines = 2)
                         FlowRow(
-                            Modifier.padding(top = 10.dp),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            Modifier.padding(top = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            verticalArrangement = Arrangement.spacedBy(5.dp),
                         ) {
                             s.variants.forEachIndexed { i, variant ->
                                 Box(
-                                    Modifier.size(24.dp).clip(CircleShape).background(variant.swatch)
+                                    Modifier.size(22.dp).clip(CircleShape).background(variant.swatch)
                                         .border(2.dp, if (i == v) Color.White else Color.White.copy(alpha = 0.15f), CircleShape)
                                         .clickable { onVariant(s.id, i) },
                                 )
                             }
                             // dynamic: color follows the album art
                             Box(
-                                Modifier.size(24.dp).clip(CircleShape)
+                                Modifier.size(22.dp).clip(CircleShape)
                                     .border(2.dp, if (v == VARIANT_DYNAMIC) Color.White else Color.White.copy(alpha = 0.15f), CircleShape)
                                     .clickable { onVariant(s.id, VARIANT_DYNAMIC) },
                                 contentAlignment = Alignment.Center,
                             ) {
-                                if (artImg != null) Image(artImg, "Color from album art", Modifier.size(24.dp).clip(CircleShape), contentScale = ContentScale.Crop)
-                                else Box(Modifier.size(24.dp).background(Brush.linearGradient(listOf(Color(0xFFFF5A36), Color(0xFF6C3CE0)))))
-                                Txt("A", TextStyle(color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Black))
+                                if (artImg != null) Image(artImg, "Color from album art", Modifier.size(22.dp).clip(CircleShape), contentScale = ContentScale.Crop)
+                                else Box(Modifier.size(22.dp).background(Brush.linearGradient(listOf(Color(0xFFFF5A36), Color(0xFF6C3CE0)))))
+                                Txt("A", TextStyle(color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Black))
                             }
                             // custom color: rainbow ring; shows the saved color inside once one is picked
                             val custom = customs[s.id]?.let { Color(it) }
                             Box(
-                                Modifier.size(24.dp).clip(CircleShape).background(Brush.sweepGradient(Rainbow))
+                                Modifier.size(22.dp).clip(CircleShape).background(Brush.sweepGradient(Rainbow))
                                     .border(2.dp, if (v == VARIANT_CUSTOM) Color.White else Color.Transparent, CircleShape)
                                     .clickable { editing = s.id },
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Box(Modifier.size(14.dp).clip(CircleShape).background(custom ?: Color(0xFF22242A)), contentAlignment = Alignment.Center) {
-                                    if (custom == null) Txt("+", TextStyle(color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Black))
+                                Box(Modifier.size(12.dp).clip(CircleShape).background(custom ?: Color(0xFF22242A)), contentAlignment = Alignment.Center) {
+                                    if (custom == null) Txt("+", TextStyle(color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Black))
                                 }
                             }
                         }
@@ -577,7 +578,7 @@ private fun SkinPicker(
                         if (s.id == "sidea") {
                             val classic = "sa_full" !in flags
                             Row(
-                                Modifier.padding(top = 10.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF15161A)).padding(3.dp),
+                                Modifier.padding(top = 8.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF15161A)).padding(3.dp),
                                 horizontalArrangement = Arrangement.spacedBy(3.dp),
                             ) {
                                 listOf("Classic" to true, "Full height" to false).forEach { (label, isClassic) ->
@@ -586,8 +587,8 @@ private fun SkinPicker(
                                         Modifier.clip(RoundedCornerShape(8.dp))
                                             .background(if (on) Color(0xFFFF5A36) else Color.Transparent)
                                             .clickable { SkinPrefs.setFlag("sa_full", !isClassic) }
-                                            .padding(horizontal = 9.dp, vertical = 5.dp),
-                                    ) { Txt(label, TextStyle(color = if (on) Color.White else Color(0xFF8E93A0), fontSize = 11.sp, fontWeight = FontWeight.Bold)) }
+                                            .padding(horizontal = 7.dp, vertical = 5.dp),
+                                    ) { Txt(label, TextStyle(color = if (on) Color.White else Color(0xFF8E93A0), fontSize = 10.sp, fontWeight = FontWeight.Bold)) }
                                 }
                             }
                         }
@@ -757,18 +758,31 @@ private fun openPlayStoreReview(context: android.content.Context) {
 }
 
 
-/** Grid whose cards all take the height of the tallest card's content (no fixed height). */
+/** Grid whose cards share equal height per row without overflowing narrow phone widths. */
 @Composable
 private fun EqualHeightGrid(minCell: androidx.compose.ui.unit.Dp, spacing: androidx.compose.ui.unit.Dp, content: @Composable () -> Unit) {
     androidx.compose.ui.layout.Layout(content) { measurables, c ->
         val gap = spacing.roundToPx()
-        val cols = maxOf(1, (c.maxWidth + gap) / (minCell.roundToPx() + gap))
+        val minTwoColsWidth = 240.dp.roundToPx()
+        val cols = if (c.maxWidth >= minTwoColsWidth) {
+            maxOf(2, (c.maxWidth + gap) / (minCell.roundToPx() + gap))
+        } else {
+            1
+        }
         val cw = (c.maxWidth - gap * (cols - 1)) / cols
-        val h = measurables.maxOfOrNull { it.maxIntrinsicHeight(cw) } ?: 0
-        val placeables = measurables.map { it.measure(androidx.compose.ui.unit.Constraints.fixed(cw, h)) }
-        val rows = (placeables.size + cols - 1) / cols
-        layout(c.maxWidth, rows * h + (rows - 1).coerceAtLeast(0) * gap) {
-            placeables.forEachIndexed { i, p -> p.place((i % cols) * (cw + gap), (i / cols) * (h + gap)) }
+        val rowChunks = measurables.chunked(cols)
+        val rowPlaceables = rowChunks.map { row ->
+            val estH = row.maxOfOrNull { it.maxIntrinsicHeight(cw) } ?: 0
+            row.map { it.measure(androidx.compose.ui.unit.Constraints(minWidth = cw, maxWidth = cw, minHeight = estH)) }
+        }
+        val rowHeights = rowPlaceables.map { row -> row.maxOfOrNull { it.height } ?: 0 }
+        val totalH = rowHeights.sum() + (rowPlaceables.size - 1).coerceAtLeast(0) * gap
+        layout(c.maxWidth, totalH) {
+            var y = 0
+            rowPlaceables.forEachIndexed { rIdx, row ->
+                row.forEachIndexed { cIdx, p -> p.place(cIdx * (cw + gap), y) }
+                y += rowHeights[rIdx] + gap
+            }
         }
     }
 }
