@@ -33,6 +33,7 @@ class RetroDeckApp : Application() {
     override fun onCreate() {
         super.onCreate()
         SkinPrefs.init(this)
+        scope.launch(Dispatchers.IO) { com.retrodeck.app.ui.render.TactileEngine.init(this@RetroDeckApp) }
         BatteryMonitor.start(this)
         // Keep home screen widgets in sync with the track, skin, colorway and battery.
         scope.launch {

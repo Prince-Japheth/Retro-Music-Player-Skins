@@ -1,7 +1,5 @@
 package com.retrodeck.app.ui.render
 
-import android.os.Build
-import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -28,11 +26,9 @@ import androidx.compose.ui.platform.LocalView
 import kotlin.math.atan2
 import kotlin.math.min
 
-fun View.clickDown() = performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-fun View.clickUp() {
-    if (Build.VERSION.SDK_INT >= 27) performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY_RELEASE)
-}
-fun View.tick() = performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+fun View.clickDown(heavy: Boolean = false) = TactileEngine.playPress(this, heavy)
+fun View.clickUp(heavy: Boolean = false) = TactileEngine.playRelease(this, heavy)
+fun View.tick() = TactileEngine.playTick(this)
 
 /**
  * A pressable surface: reports press state for drawing, gives a physical haptic click on
@@ -44,6 +40,7 @@ fun Pressable(
     modifier: Modifier,
     enabled: Boolean = true,
     onLongPress: (() -> Unit)? = null,
+    heavy: Boolean = false,
     draw: DrawScope.(pressed: Boolean) -> Unit,
 ) {
     val view = LocalView.current
@@ -57,10 +54,10 @@ fun Pressable(
                 detectTapGestures(
                     onPress = {
                         pressed = true
-                        view.clickDown()
+                        view.clickDown(heavy)
                         tryAwaitRelease()
                         pressed = false
-                        view.clickUp()
+                        view.clickUp(heavy)
                     },
                     onTap = { click() },
                     onLongPress = if (long != null) { _ -> long?.invoke() } else null,
@@ -131,7 +128,7 @@ fun KeyControl(
     glyphColor: Color = Color(0xFF1C2230),
     latched: Boolean = false,
     caption: String? = null,
-) = Pressable(onClick, modifier) { pressed ->
+) = Pressable(onClick, modifier, heavy = true) { pressed ->
     val depth = size.height * 0.16f
     pianoKey(Rect(Offset.Zero, size), face, pressed, depth, latched)
     val d = when { pressed -> depth * 0.75f; latched -> depth * 0.55f; else -> 0f }
@@ -178,7 +175,7 @@ fun KnobControl(modifier: Modifier, stepDegrees: Float, cap: Color = Color(0xFFD
 /** Bat-handle toggle switch (hi-fi). */
 @Composable
 fun ToggleControl(onClick: () -> Unit, modifier: Modifier, up: Boolean, plate: Color = Color(0xFF1C130B)) =
-    Pressable(onClick, modifier) { pressed ->
+    Pressable(onClick, modifier, heavy = true) { pressed ->
         val c = center
         val w = size.width
         // escutcheon nut
@@ -195,7 +192,7 @@ fun ToggleControl(onClick: () -> Unit, modifier: Modifier, up: Boolean, plate: C
 /** Small sliding switch (HOLD). */
 @Composable
 fun SlideSwitch(on: Boolean, onToggle: () -> Unit, modifier: Modifier, track: Color, knobColor: Color, onColor: Color) =
-    Pressable(onToggle, modifier) { _ ->
+    Pressable(onToggle, modifier, heavy = true) { _ ->
         val r = size.height / 2
         val trackPath = rrect(Rect(Offset.Zero, size), r)
         drawPath(trackPath, if (on) onColor else track)

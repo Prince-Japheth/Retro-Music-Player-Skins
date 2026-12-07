@@ -420,6 +420,7 @@ private fun SkinPicker(
     onOpenLibrary: () -> Unit,
 ) {
     var editing by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
     val artImg = remember(art) { art?.asImageBitmap() }
     val flags by SkinPrefs.flags.collectAsState()
     Box(
@@ -446,6 +447,10 @@ private fun SkinPicker(
                 Chip("My music", onClick = onOpenLibrary)
                 if (onAddWidget != null) Chip("+ Home widget", onClick = onAddWidget)
                 Chip("? Tips", onClick = onShowTips)
+                val sfxOn = "sfx_off" !in flags
+                val hapticsOn = "haptics_off" !in flags
+                Chip(if (sfxOn) "Clicks: On" else "Clicks: Off") { SkinPrefs.setFlag("sfx_off", sfxOn) }
+                Chip(if (hapticsOn) "Haptics: On" else "Haptics: Off") { SkinPrefs.setFlag("haptics_off", hapticsOn) }
                 Chip("Share", onClick = onShare)
             }
             // open with the current device in view (it may be at the bottom of the list)
@@ -454,6 +459,7 @@ private fun SkinPicker(
             var currentTop by remember { mutableStateOf(-1) }
             LaunchedEffect(currentTop) { if (currentTop > 0) scroll.scrollTo(currentTop) }
             Box(Modifier.weight(1f, fill = false).verticalScroll(scroll)) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 EqualHeightGrid(minCell = 160.dp, spacing = 10.dp) {
                 SkinCatalog.all.forEach { s ->
                     val selected = s.id == current
@@ -523,6 +529,38 @@ private fun SkinPicker(
                                 }
                             }
                         }
+                    }
+                }
+                }
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color(0xFF22242A))
+                        .border(1.dp, Color(0xFFFF5A36).copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+                        .clickable { openPlayStoreReview(context) }
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Txt(
+                        "Want a new skin?",
+                        TextStyle(color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold),
+                    )
+                    Txt(
+                        "Drop your request in a Google Play Store review and we'll build it for the next update — we read every single review, and your feedback really matters.",
+                        TextStyle(color = Color(0xFFB5BAC6), fontSize = 12.sp, lineHeight = 17.sp),
+                    )
+                    Box(
+                        Modifier
+                            .padding(top = 4.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color(0xFFFF5A36))
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                    ) {
+                        Txt(
+                            "Request a skin on Google Play →",
+                            TextStyle(color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold),
+                        )
                     }
                 }
                 }
@@ -638,6 +676,21 @@ private fun shareApp(context: android.content.Context) {
         putExtra(android.content.Intent.EXTRA_TEXT, "Turn your phone into a retro music player — click wheels, cassettes, Game-style handhelds and more, for whatever you're playing. Get RetroDeck: $link")
     }
     context.startActivity(android.content.Intent.createChooser(send, "Share RetroDeck").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+}
+
+/** Opens RetroDeck's Google Play Store listing so users can leave a review / skin request. */
+private fun openPlayStoreReview(context: android.content.Context) {
+    val pkg = context.packageName
+    val market = android.content.Intent(
+        android.content.Intent.ACTION_VIEW,
+        android.net.Uri.parse("market://details?id=$pkg"),
+    ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+    val web = android.content.Intent(
+        android.content.Intent.ACTION_VIEW,
+        android.net.Uri.parse("https://play.google.com/store/apps/details?id=$pkg"),
+    ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+    runCatching { context.startActivity(market) }
+        .onFailure { runCatching { context.startActivity(web) } }
 }
 
 
