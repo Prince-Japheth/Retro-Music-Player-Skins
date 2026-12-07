@@ -35,6 +35,18 @@ interface PlayerActions {
     fun toggleRawArt()
 }
 
+@Immutable
+sealed interface SpotShape {
+    data class RoundRect(val cornerFraction: Float = 0.16f, val angleDegrees: Float = 0f) : SpotShape
+    data object Oval : SpotShape
+}
+
+@Immutable
+data class CoachTarget(
+    val rect: Rect,
+    val shape: SpotShape = SpotShape.RoundRect(),
+)
+
 @Stable
 class SkinEnv(
     val np: NowPlaying,
@@ -46,9 +58,9 @@ class SkinEnv(
     /** Show album art plainly instead of in the device's own style (toggled by tapping the art). */
     val rawArt: Boolean = false,
     /** Skins report where their "open the theme menu" control is, for first-visit tips. */
-    val onMenuAnchor: (Rect) -> Unit = {},
+    val onMenuAnchor: (CoachTarget) -> Unit = {},
     /** Skins report where their tappable album art is (first-visit tips spotlight it). */
-    val onArtAnchor: (Rect?) -> Unit = {},
+    val onArtAnchor: (CoachTarget?) -> Unit = {},
 )
 
 @Immutable

@@ -121,10 +121,10 @@ private fun PocketPetDevice(env: SkinEnv) {
         val L = remember(w, h, env.form, safeTop, safeBottom) { petLayout(this, env.form) }
         Canvas(Modifier.at(Rect(0f, 0f, w, h))) { drawPetShell(L, body, np) }
         Canvas(Modifier.at(L.lcd)) {
-            drawPetLcd(np, pos, clock, time.value, if (env.rawArt) rawImg else null)
+            drawPetLcd(np, pos, clock, time.value, if (env.rawArt) rawImg else null, rawMode = env.rawArt)
             glassGlare(rrect(Rect(Offset.Zero, size), 6f), 1f)
         }
-        ArtTapZone(env) { if (np.art != null) { val d = L.lcd.width / GW; Rect(L.lcd.left + 32 * d, L.lcd.top + 10 * d, L.lcd.left + 47 * d, L.lcd.top + 25 * d) } else null }
+        ArtTapZone(env, SpotShape.RoundRect(0.08f)) { val d = L.lcd.width / GW; Rect(L.lcd.left + 32 * d, L.lcd.top + 10 * d, L.lcd.left + 47 * d, L.lcd.top + 25 * d) }
         listOf<() -> Unit>({ env.actions.previous() }, { env.actions.playPause() }, { env.actions.next() }).forEachIndexed { i, act ->
             DomeButton(act, Modifier.at(L.buttons[i]), Color(0xFFFFD447), gloss = 0.6f)
         }
@@ -132,7 +132,7 @@ private fun PocketPetDevice(env: SkinEnv) {
         Pressable({ env.actions.toggleShuffle() }, Modifier.at(L.iconHit(2))) { p -> if (p) drawCircle(Color.Black.copy(alpha = 0.08f)) }
         Pressable({ env.actions.cycleRepeat() }, Modifier.at(L.iconHit(3))) { p -> if (p) drawCircle(Color.Black.copy(alpha = 0.08f)) }
         Pressable({ env.actions.openMenu() }, Modifier.at(L.iconHit(7))) { p -> if (p) drawCircle(Color.Black.copy(alpha = 0.08f)) }
-        MenuAnchor(env, L.iconHit(7))
+        MenuAnchor(env, L.iconHit(7), SpotShape.Oval)
     }
 }
 
@@ -246,7 +246,7 @@ private val PetSleep = listOf(
 private val Note = listOf("..##", "..#.", "..#.", "###.", "##..")
 private val Zee = listOf("###", "..#", ".#.", "###")
 
-fun DrawScope.drawPetLcd(np: NowPlaying, pos: Long, clock: MusicClock?, timeMs: Long, raw: ImageBitmap? = null) {
+fun DrawScope.drawPetLcd(np: NowPlaying, pos: Long, clock: MusicClock?, timeMs: Long, raw: ImageBitmap? = null, rawMode: Boolean = false) {
     drawRect(Brush.verticalGradient(listOf(LcdBg.lighten(0.08f), LcdBg, LcdBg.darken(0.06f))))
     val d = size.width / GW
     val grid = Array(GH) { BooleanArray(GW) }
@@ -268,23 +268,26 @@ fun DrawScope.drawPetLcd(np: NowPlaying, pos: Long, clock: MusicClock?, timeMs: 
     val sway = if (energy > 0.2f) intArrayOf(-2, 0, 2, 0)[beats % 4] else 0
     val bob = if (energy > 0.2f && (clock?.beat() ?: 0f) > 0.4f) -1 else 0
     val sp = when { energy < 0.2f -> PetSleep; beat -> PetDanceA; else -> PetDanceB }
-    sprite(sp, (if (np.art != null) 14 else 17) + sway, 15 + bob)
+    sprite(sp, 14 + sway, 15 + bob)
     // the album cover as a 1-bit dithered poster on the wall, in the LCD's own dots
     val art = np.art
-    if (art != null) {
-        val n = 13
-        val dots = com.retrodeck.app.media.ArtCache.dither(art, n)
-        val px0 = GW - n - 2
-        val py0 = 11
-        for (x in -1..n) { grid[py0 - 1][px0 + x] = true; grid[py0 + n][px0 + x] = true }
-        for (y in -1..n) { grid[py0 + y][px0 - 1] = true; grid[py0 + y][(px0 + n).coerceAtMost(GW - 1)] = true }
-        for (i in dots.indices) if (dots[i]) grid[py0 + i / n][px0 + i % n] = true
+    val n = 13
+    val dots = if (art != null) {
+        com.retrodeck.app.media.ArtCache.dither(art, n)
+    } else {
+        val g = pixelRecord(n, np.title)
+        BooleanArray(n * n) { g[it] < 0.45f }
     }
-    if (energy < 0.2f) sprite(Zee, if (art != null) 6 else 33, 12 + ((timeMs / 600) % 2).toInt())
+    val px0 = GW - n - 2
+    val py0 = 11
+    for (x in -1..n) { grid[py0 - 1][px0 + x] = true; grid[py0 + n][px0 + x] = true }
+    for (y in -1..n) { grid[py0 + y][px0 - 1] = true; grid[py0 + y][(px0 + n).coerceAtMost(GW - 1)] = true }
+    for (i in dots.indices) if (dots[i]) grid[py0 + i / n][px0 + i % n] = true
+    if (energy < 0.2f) sprite(Zee, 6, 12 + ((timeMs / 600) % 2).toInt())
     else {
         val ph = beats % 6 // notes float up one step per beat
         sprite(Note, 8, 22 - ph)
-        if (art == null) sprite(Note, 37, 18 - (ph + 3) % 6) else sprite(Note, 3, 14 - (ph + 3) % 6)
+        sprite(Note, 3, 14 - (ph + 3) % 6)
     }
     // progress as ground segments
     val p = if (np.durationMs > 0) (pos.toFloat() / np.durationMs) else 0f
@@ -298,7 +301,7 @@ fun DrawScope.drawPetLcd(np: NowPlaying, pos: Long, clock: MusicClock?, timeMs: 
         } else drawRect(Dot.copy(alpha = 0.05f), tl, Size(d * 0.88f, d * 0.88f))
     }
     // plain cover instead of the dotted poster
-    if (raw != null && np.art != null) drawArtStyled(raw, Rect(33 * d, 11 * d, 46 * d, 24 * d))
+    if (rawMode || raw != null) drawArt(raw, Rect(33 * d, 11 * d, 46 * d, 24 * d), np.album.ifBlank { np.title })
 }
 
 private fun rasterText(s: String, x0: Int, y0: Int, grid: Array<BooleanArray>) {

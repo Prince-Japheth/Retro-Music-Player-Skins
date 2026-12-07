@@ -16,6 +16,8 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -72,7 +74,7 @@ private fun dsLayout(s: DeviceScope, form: Form): DsLayout {
 
 /** Where the page's body text lives, measured while the page is drawn (the lyrics layer and photo tap use it). */
 private class PageGeometry {
-    var photo: Rect? = null
+    var photo by mutableStateOf<Rect?>(null)
     var textCol: Rect = Rect.Zero
     var page: Rect = Rect.Zero
     var top = 0f
@@ -126,10 +128,10 @@ private fun DailySpinDevice(env: SkinEnv) {
     }
     DeviceBox {
         val L = remember(w, h, env.form, safeTop, safeBottom) { dsLayout(this, env.form) }
-        Canvas(Modifier.at(Rect(0f, 0f, w, h))) { drawFrontPage(L, np, paper, grid, date, edition, printLyrics, if (env.rawArt) rawImg else null, geo, note) }
+        Canvas(Modifier.at(Rect(0f, 0f, w, h))) { drawFrontPage(L, np, paper, grid, date, edition, printLyrics, if (env.rawArt) rawImg else null, env.rawArt, geo, note) }
         // lyrics live on their own layer so only they redraw as the song moves
         if (printLyrics && np.hasTrack) Canvas(Modifier.at(Rect(0f, 0f, w, h))) { drawLyrics(geo, lyrics, np, pos, L.u, if (lyricsLoading) time.value else 0L) }
-        ArtTapZone(env) { geo.photo }
+        ArtTapZone(env, SpotShape.RoundRect(0.02f)) { geo.photo }
         Canvas(Modifier.at(L.progress)) { drawReadingTime(np, pos) }
         val labels = listOf("PREVIOUS\nEDITION", if (np.isPlaying) "STOP THE\nPRESSES!" else "START THE\nPRESSES!", "NEXT\nEDITION")
         val acts = listOf<() -> Unit>({ env.actions.previous() }, { env.actions.playPause() }, { env.actions.next() })
@@ -150,7 +152,7 @@ private fun DailySpinDevice(env: SkinEnv) {
             val active = (i == 0 && np.shuffle) || (i == 1 && np.repeat != com.retrodeck.app.media.Repeat.Off) || (i == 2 && lyricsMode)
             Pressable(modeActs[i], Modifier.at(r)) { pressed -> drawClassified(modeLabels[i], false, pressed, inverted = active) }
         }
-        MenuAnchor(env, L.modes[3])
+        MenuAnchor(env, L.modes[3], SpotShape.RoundRect(0.03f))
     }
 }
 
@@ -252,7 +254,7 @@ private fun DrawScope.rule(x0: Float, x1: Float, y: Float, thick: Float) = drawR
 
 private fun DrawScope.drawFrontPage(
     L: DsLayout, np: NowPlaying, paper: Color, grid: FloatArray, date: String,
-    ed: NewsDesk.Edition, lyricsMode: Boolean, raw: ImageBitmap?, geo: PageGeometry, note: String = "",
+    ed: NewsDesk.Edition, lyricsMode: Boolean, raw: ImageBitmap?, rawMode: Boolean, geo: PageGeometry, note: String = "",
 ) {
     val u = L.u
     drawPaper(paper, if (L.landscape) null else L.fold)
@@ -280,9 +282,23 @@ private fun DrawScope.drawFrontPage(
 
     val headCol = if (L.landscape) Rect(p.left + p.width * 0.3f, y, p.left + p.width * 0.71f, p.bottom) else Rect(p.left, y, p.right, p.bottom)
     if (!np.hasTrack) {
-        geo.photo = null
         y = paragraph("PRESSES IDLE: NO MUSIC REPORTED", headCol, u * 0.08f, Faces.serifBold, align = Align.Center, lead = 1.05f)
-        paragraph("Readers are urged to play a song, in any app. Correspondents standing by.", Rect(headCol.left, y, headCol.right, headCol.bottom), u * 0.035f, Faces.serifItalic, align = Align.Center)
+        val subEnd = paragraph("Readers are urged to play a song, in any app. Correspondents standing by.", Rect(headCol.left, y, headCol.right, headCol.bottom), u * 0.035f, Faces.serifItalic, align = Align.Center)
+        val idleBottom = if (L.landscape) p.bottom else L.progress.top - u * 0.03f
+        val availH = (idleBottom - subEnd - u * 0.03f).coerceAtLeast(0f)
+        val idleSide = min(headCol.width * 0.56f, availH)
+        if (idleSide > 20f) {
+            val idlePhoto = Rect(headCol.center.x - idleSide / 2f, subEnd + u * 0.02f, headCol.center.x + idleSide / 2f, subEnd + u * 0.02f + idleSide)
+            if (rawMode) {
+                drawArt(raw, idlePhoto, "The Daily Spin")
+                drawRect(Ink, idlePhoto.topLeft, idlePhoto.size, style = Stroke(1.5f))
+            } else {
+                drawHalftone(grid, 44, idlePhoto)
+            }
+            geo.photo = idlePhoto
+        } else {
+            geo.photo = null
+        }
         return
     }
     // headline: biggest size that fits in 3 lines
@@ -308,8 +324,8 @@ private fun DrawScope.drawFrontPage(
     }
     val side = min(photoCol.width, photoCol.height * (if (L.landscape) 0.8f else 0.55f))
     val photo = Rect(photoCol.left, photoCol.top, photoCol.left + side, photoCol.top + side)
-    if (raw != null) {
-        drawArtStyled(raw, photo)
+    if (rawMode || raw != null) {
+        drawArt(raw, photo, np.album.ifBlank { np.title })
         drawRect(Ink, photo.topLeft, photo.size, style = Stroke(1.5f))
     } else drawHalftone(grid, 44, photo)
     geo.photo = photo

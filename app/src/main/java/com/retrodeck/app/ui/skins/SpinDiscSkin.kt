@@ -125,8 +125,8 @@ private fun SpinDiscDevice(env: SkinEnv) {
         val L = remember(w, h, env.form, safeTop, safeBottom) { sdLayout(this, env.form) }
         Canvas(Modifier.at(Rect(0f, 0f, w, h))) { drawSdBody(L, body) }
         Canvas(Modifier.at(L.window)) { drawDiscWindow(np, art, clock.t, env.rawArt) }
-        ArtTapZone(env) { L.window }
-        MenuAnchor(env, L.latch)
+        ArtTapZone(env, SpotShape.Oval) { L.window }
+        MenuAnchor(env, L.latch, SpotShape.RoundRect(0.25f))
         Canvas(Modifier.at(L.lcd)) { drawSdLcd(np, pos, hold, battery.value, time.value) }
         val glyphs = listOf("⏮", "■", if (np.isPlaying) "❚❚" else "▶", "⏭")
         val acts = listOf<() -> Unit>({ env.actions.previous() }, { env.actions.stop() }, { env.actions.playPause() }, { env.actions.next() })
@@ -223,7 +223,10 @@ fun DrawScope.drawDiscWindow(np: NowPlaying, art: ImageBitmap?, t: Float, raw: B
             }
             drawCircle(Color.White.copy(alpha = 0.5f), lr, c, style = Stroke(1.5f))
             // picture-disc mode: the original cover printed across the whole disc
-            if (raw && art != null) clipPath(circlePath(c, r * 0.96f)) { drawArtStyled(art, Rect(c, r * 0.96f)) }
+            if (raw) clipPath(circlePath(c, r * 0.96f)) {
+                if (art != null) drawArtStyled(art, Rect(c, r * 0.96f))
+                else drawArt(null, Rect(c, r * 0.96f), np.album.ifBlank { np.title })
+            }
             // clear hub ring + center hole
             drawCircle(Color(0xFFDDE3EA).copy(alpha = 0.75f), r * 0.2f, c)
             drawCircle(Color.White.copy(alpha = 0.5f), r * 0.2f, c, style = Stroke(1.5f))

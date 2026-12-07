@@ -129,7 +129,7 @@ fun LibrarySheet(np: NowPlaying, onDismiss: () -> Unit) {
                 .padding(16.dp),
         ) {
             Txt("Your music", TextStyle(color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Black))
-            Txt("Songs on this phone, played right here in RetroDeck.", TextStyle(color = Muted, fontSize = 12.sp), Modifier.padding(top = 2.dp, bottom = 12.dp))
+            Txt("Songs on this phone, played right here in RetroDeck.", TextStyle(color = Muted, fontSize = 12.sp), Modifier.padding(top = 2.dp, bottom = 12.dp), maxLines = 2)
             when {
                 !granted -> AccessPrompt(refused) {
                     if (!refused) ask.launch(LocalLibrary.permission)

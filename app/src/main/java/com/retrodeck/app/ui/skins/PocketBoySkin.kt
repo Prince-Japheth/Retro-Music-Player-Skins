@@ -160,10 +160,10 @@ private fun PocketBoyDevice(env: SkinEnv) {
             drawBoyShell(L, body, dark, env.form is Form.Landscape, battery.value.percent <= 15)
         }
         Canvas(Modifier.at(L.lcd)) {
-            clipRect { drawDmgLcd(np, pos, art, clock, time.value, if (env.rawArt) rawImg else null) }
+            clipRect { drawDmgLcd(np, pos, art, clock, time.value, if (env.rawArt) rawImg else null, rawMode = env.rawArt) }
             glassGlare(rrect(Rect(Offset.Zero, size), 2f), 0.6f)
         }
-        ArtTapZone(env) { val vp = L.lcd.width / 160f; Rect(L.lcd.left + 6 * vp, L.lcd.top + 18 * vp, L.lcd.left + 58 * vp, L.lcd.top + 70 * vp) }
+        ArtTapZone(env, SpotShape.RoundRect(0.06f)) { val vp = L.lcd.width / 160f; Rect(L.lcd.left + 6 * vp, L.lcd.top + 18 * vp, L.lcd.left + 58 * vp, L.lcd.top + 70 * vp) }
         DPadControl(Modifier.at(L.dpad), Color(0xFF2A2A2E)) { arm ->
             when (arm) { 0 -> env.actions.volumeUp(); 1 -> env.actions.next(); 2 -> env.actions.volumeDown(); else -> env.actions.previous() }
         }
@@ -171,7 +171,11 @@ private fun PocketBoyDevice(env: SkinEnv) {
         DomeButton({ env.actions.toggleShuffle() }, Modifier.at(L.b), Maroon, gloss = 0.4f)
         val rot = if (L.angled) -25f else 0f
         PillButton({ env.actions.openMenu() }, Modifier.at(L.select).rotate(rot), pillColor)
-        MenuAnchor(env, L.select)
+        MenuAnchor(
+            env,
+            Rect(L.select.left + L.select.width * 0.08f, L.select.top + L.select.height * 0.15f, L.select.right - L.select.width * 0.08f, L.select.bottom - L.select.height * 0.15f),
+            SpotShape.RoundRect(0.5f, angleDegrees = rot),
+        )
         PillButton({ env.actions.cycleRepeat() }, Modifier.at(L.start).rotate(rot), pillColor)
     }
 }
@@ -255,7 +259,7 @@ private fun DrawScope.drawBoyShell(L: PbLayout, body: Color, dark: Boolean, land
 
 // ------------------------------------------------------------------ the LCD (160 x 144 virtual pixels)
 
-fun DrawScope.drawDmgLcd(np: NowPlaying, pos: Long, art: ImageBitmap?, clock: MusicClock?, timeMs: Long, raw: ImageBitmap? = null) {
+fun DrawScope.drawDmgLcd(np: NowPlaying, pos: Long, art: ImageBitmap?, clock: MusicClock?, timeMs: Long, raw: ImageBitmap? = null, rawMode: Boolean = false) {
     val vp = size.width / 160f
     drawRect(G2)
     // unlit-pixel grid (the screen's characteristic texture)
@@ -274,8 +278,8 @@ fun DrawScope.drawDmgLcd(np: NowPlaying, pos: Long, art: ImageBitmap?, clock: Mu
         rect(G0, 6f, 13f, 148f, 1f)
         // art
         rect(G0, 6f, 18f, 52f, 52f)
-        if (raw != null) {
-            drawArt(raw, Rect(8 * vp, 20 * vp, 56 * vp, 68 * vp), np.album)
+        if (rawMode || raw != null) {
+            drawArt(raw, Rect(8 * vp, 20 * vp, 56 * vp, 68 * vp), np.album.ifBlank { np.title })
         } else if (art != null) {
             drawImage(
                 art, dstOffset = androidx.compose.ui.unit.IntOffset((8 * vp).toInt(), (20 * vp).toInt()),

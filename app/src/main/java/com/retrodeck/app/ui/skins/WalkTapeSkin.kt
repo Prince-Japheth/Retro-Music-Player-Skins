@@ -142,14 +142,14 @@ private fun WalkTapeDevice(env: SkinEnv) {
         }
         Canvas(Modifier.at(L.counter)) { drawCounter((pos / 1000) % 1000, (pos % 1000) / 1000f) }
         val labels = listOf("◀◀" to "REW", "▶" to "PLAY", "▶▶" to "FF", "■" to "STOP")
-        ArtTapZone(env) { if (np.art != null) cassetteArtRect(L.tape) else null }
+        ArtTapZone(env, SpotShape.RoundRect(0.08f)) { cassetteArtRect(L.tape) }
         KeyControl({ env.actions.previous() }, Modifier.at(L.keys[0]), Chrome, labels[0].first, caption = labels[0].second)
         KeyControl({ env.actions.playPause() }, Modifier.at(L.keys[1]), Orange, labels[1].first, latched = np.isPlaying, caption = labels[1].second)
         KeyControl({ env.actions.next() }, Modifier.at(L.keys[2]), Chrome, labels[2].first, caption = labels[2].second)
         KeyControl({ env.actions.stop() }, Modifier.at(L.keys[3]), Chrome, labels[3].first, caption = labels[3].second)
         ThumbWheel(Modifier.at(L.wheel), body) { dir -> if (dir > 0) env.actions.volumeUp() else env.actions.volumeDown() }
         RubberKey({ env.actions.openMenu() }, Modifier.at(L.open), Chrome, "OPEN · SKINS", Chrome, icon = { c, s, col -> ejectIcon(c, s, col) })
-        MenuAnchor(env, L.open)
+        MenuAnchor(env, L.open, SpotShape.RoundRect(0.24f))
         SlideSelector(if (np.shuffle) 1 else 0, listOf("OFF", "SHUF"), { env.actions.toggleShuffle() }, Modifier.at(L.shuffle), Color(0xFF111114), Chrome, Chrome)
         SlideSelector(np.repeat.ordinal, listOf("OFF", "ALL", "ONE"), { env.actions.cycleRepeat() }, Modifier.at(L.repeat), Color(0xFF111114), Chrome, Chrome)
     }
@@ -231,19 +231,26 @@ fun DrawScope.drawCassette(r: Rect, np: NowPlaying, progress: Float, t: Float, r
     // the album cover, printed onto the paper label (ink multiplied into the paper, a little faded)
     val art = np.art?.asImageBitmap()
     val artRect = cassetteArtRect(r)
-    if (art != null && raw) {
+    if (raw) {
         // the original cover, as a glossy photo sticker
-        drawArtStyled(art, artRect)
+        if (art != null) drawArtStyled(art, artRect) else drawArt(null, artRect, np.album.ifBlank { np.title })
         drawRect(Brush.linearGradient(listOf(Color.White.copy(alpha = 0.25f), Color.Transparent), artRect.topLeft, artRect.center), artRect.topLeft, artRect.size)
     } else if (art != null) {
         drawArtStyled(art, artRect, alpha = 0.92f, filter = desaturate(0.25f), blend = BlendMode.Multiply)
         drawRect(Textures.fibreBrush, artRect.topLeft, artRect.size, alpha = 0.35f, blendMode = BlendMode.Overlay)
         drawRect(Color(0xFF2B2B2B).copy(alpha = 0.35f), artRect.topLeft, artRect.size, style = Stroke(1f))
+    } else {
+        val ink = Color(0xFF2B2B2B).copy(alpha = 0.45f)
+        drawRect(ink, artRect.topLeft, artRect.size, style = Stroke(1f))
+        val c = artRect.center
+        val rad = artRect.minDimension * 0.34f
+        drawCircle(ink, rad, c, style = Stroke(1.3f))
+        drawCircle(ink, rad * 0.58f, c, style = Stroke(0.9f))
+        drawCircle(ink, rad * 0.2f, c)
     }
-    val textRight = if (art != null) artRect.left - w * 0.02f else label.right - w * 0.03f
+    val textRight = artRect.left - w * 0.02f
     text("A", label.left + w * 0.025f, label.top + label.height * 0.25f, h * 0.11f, Color(0xFF2B2B2B), Faces.sansBlack)
-    if (art == null) text("C-90", textRight, label.top + label.height * 0.2f, h * 0.07f, Color(0xFF2B2B2B), Faces.sansBlack, Align.Right)
-    else text("C-90", artRect.right, artRect.bottom + label.height * 0.12f, h * 0.06f, Color(0xFF2B2B2B), Faces.sansBlack, Align.Right)
+    text("C-90", artRect.right, artRect.bottom + label.height * 0.12f, h * 0.06f, Color(0xFF2B2B2B), Faces.sansBlack, Align.Right)
     val pen = Color(0xFF1B2A6B)
     val tMax = textRight - (label.left + w * 0.09f)
     text(if (np.hasTrack) np.title else "Mixtape Vol. 1", label.left + w * 0.09f, label.top + label.height * 0.28f, h * 0.12f, pen, Faces.cursive, maxWidth = tMax)

@@ -247,10 +247,14 @@ private fun SideADevice(env: SkinEnv) {
                     }
                 }
                 // tap the printed cover to flip between label print and the original image
-                if (np.art != null) {
-                    Box(Modifier.at(G.art).pointerInput(env.actions) { detectTapGestures { env.actions.toggleRawArt() } })
-                }
-                LaunchedEffect(np.art != null, G, rotated) { env.onArtAnchor(if (np.art != null) toScreen(G.art) else null) }
+                val view = LocalView.current
+                Box(Modifier.at(G.art).pointerInput(env.actions) {
+                    detectTapGestures {
+                        com.retrodeck.app.ui.render.TactileEngine.playPress(view)
+                        env.actions.toggleRawArt()
+                    }
+                })
+                LaunchedEffect(G, rotated) { env.onArtAnchor(CoachTarget(toScreen(G.art), SpotShape.RoundRect(0.08f))) }
 
                 val keyActs = listOf<() -> Unit>(
                     { env.actions.previous() }, { env.actions.playPause() }, { env.actions.next() },
@@ -269,7 +273,7 @@ private fun SideADevice(env: SkinEnv) {
                 Pressable({ env.actions.openMenu() }, Modifier.at(G.cap.inflate(G.bw * 0.03f))) { pressed ->
                     translate(G.bw * 0.03f, G.bw * 0.03f) { drawSaCap(Rect(Offset.Zero, G.cap.size), pressed) }
                 }
-                LaunchedEffect(G, rotated) { env.onMenuAnchor(toScreen(G.cap.inflate(G.bw * 0.03f))) }
+                LaunchedEffect(G, rotated) { env.onMenuAnchor(CoachTarget(toScreen(G.cap), SpotShape.RoundRect(0.22f))) }
                 SaWheel(Modifier.at(G.wheelTouch), G) { dir -> if (dir > 0) env.actions.volumeUp() else env.actions.volumeDown() }
             }
         }
@@ -619,16 +623,17 @@ private fun DrawScope.drawSaCassette(G: SaGeo, np: NowPlaying, progress: Float, 
     // the cover, printed into the paper (or a glossy sticker when raw)
     val art = np.art?.asImageBitmap()
     val A = G.art
-    if (art != null && raw) {
+    if (raw) {
         dropShadow(rrect(A, 2f), Color.Black.copy(alpha = 0.4f), blur = 4f, dy = 2f)
-        drawArtStyled(art, A)
+        if (art != null) drawArtStyled(art, A) else drawArt(null, A, np.album.ifBlank { np.title })
         drawRect(Brush.linearGradient(listOf(Color.White.copy(alpha = 0.28f), Color.Transparent), A.topLeft, A.center), A.topLeft, A.size)
     } else if (art != null) {
         drawArtStyled(art, A, alpha = 0.92f, filter = desaturate(0.25f), blend = BlendMode.Multiply)
         drawRect(Textures.fibreBrush, A.topLeft, A.size, alpha = 0.35f, blendMode = BlendMode.Overlay)
         drawRect(Color(0xFF2B2B2B).copy(alpha = 0.35f), A.topLeft, A.size, style = Stroke(1f))
     } else {
-        // big "A" where the cover would go
+        // big "A" inside a subtle ink frame where the cover goes
+        drawRect(Color(0xFFD7322A).copy(alpha = 0.45f), A.topLeft, A.size, style = Stroke(1.2f))
         text("A", A.center.x, A.center.y + A.height * 0.3f, A.height * 0.8f, Color(0xFFD7322A), Faces.sansBlack, Align.Center)
     }
     // handwritten title / artist, running up the label's long side, on red rule lines

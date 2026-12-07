@@ -65,6 +65,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.BlendMode
@@ -72,27 +73,37 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawStyle
+import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.retrodeck.app.SkinPrefs
 import com.retrodeck.app.media.NowPlaying
 import com.retrodeck.app.media.PlayerRepository
+import com.retrodeck.app.ui.skins.CoachTarget
 import com.retrodeck.app.ui.skins.Form
 import com.retrodeck.app.ui.skins.PlayerActions
 import com.retrodeck.app.ui.skins.Skin
 import com.retrodeck.app.ui.skins.SkinCatalog
 import com.retrodeck.app.ui.skins.SkinEnv
+import com.retrodeck.app.ui.skins.SpotShape
 import com.retrodeck.app.ui.skins.Txt
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
 import com.retrodeck.app.ui.skins.VARIANT_CUSTOM
 import com.retrodeck.app.ui.skins.VARIANT_DYNAMIC
 import com.retrodeck.app.ui.skins.resolveBodyColor
@@ -117,8 +128,8 @@ fun PlayerScreen(
     val context = LocalContext.current
     var pickerOpen by rememberSaveable { mutableStateOf(false) }
     var libraryOpen by rememberSaveable { mutableStateOf(false) }
-    var menuAnchor by remember { mutableStateOf<Rect?>(null) }
-    var artAnchor by remember { mutableStateOf<Rect?>(null) }
+    var menuAnchor by remember(skinId) { mutableStateOf<CoachTarget?>(null) }
+    var artAnchor by remember(skinId) { mutableStateOf<CoachTarget?>(null) }
     val flags by SkinPrefs.flags.collectAsState()
     val skin = SkinCatalog.byId(skinId)
     val actions = remember(context) {
@@ -153,7 +164,7 @@ fun PlayerScreen(
                     np, actions, form, v,
                     custom = resolveBodyColor(v, customs[s.id], np.art),
                     rawArt = "raw_${s.id}" in flags,
-                    onMenuAnchor = { if (s.id == skinId) menuAnchor = it },
+                    onMenuAnchor = { if (s.id == skinId && it != menuAnchor) menuAnchor = it },
                     onArtAnchor = { if (s.id == skinId && it != artAnchor) artAnchor = it },
                 ),
             )
@@ -168,13 +179,17 @@ fun PlayerScreen(
             onAllow = { SkinPrefs.setFlag("asked_audio", true); onRequestAudio() },
             onSkip = { SkinPrefs.setFlag("asked_audio", true) },
         )
-        "tips_${skin.id}" !in flags -> {
+        "tips_v2_${skin.id}" !in flags -> {
             // Small one-at-a-time hints instead of the big tips card (TipsOverlay, switched off for now).
-            val steps = listOfNotNull(
-                menuAnchor?.let { it to "Themes, colors & your home-screen widget live here." },
-                artAnchor?.takeIf { np.art != null }?.let { it to "Tap the cover to switch between this look and the original art." },
-            )
-            if (steps.isNotEmpty()) CoachMarks(skin.id, steps) { SkinPrefs.setFlag("tips_${skin.id}", true) }
+            val m = menuAnchor
+            val a = artAnchor
+            if (m != null && a != null) {
+                val steps = listOf(
+                    m to "Themes, colors & your home-screen widget live here.",
+                    a to "Tap the cover to switch between device style and full-color art.",
+                )
+                CoachMarks(skin.id, steps) { SkinPrefs.setFlag("tips_v2_${skin.id}", true) }
+            }
         }
     }
 
@@ -192,7 +207,7 @@ fun PlayerScreen(
             onDismiss = { pickerOpen = false },
             onAddWidget = onAddWidget,
             onGrantAccess = onGrantAccess,
-            onShowTips = { SkinPrefs.setFlag("tips_$skinId", false); pickerOpen = false },
+            onShowTips = { SkinPrefs.setFlag("tips_v2_$skinId", false); pickerOpen = false },
             onShare = { shareApp(context) },
             onOpenLibrary = { pickerOpen = false; libraryOpen = true },
         )
@@ -254,9 +269,9 @@ private val Small = TextStyle(color = Color(0xFF8E93A0), fontSize = 13.sp, textA
 private fun Onboarding(onGrant: () -> Unit, onLibrary: () -> Unit) = Card {
     Txt("RetroDeck", TextStyle(color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Black))
     Spacer(Modifier.height(10.dp))
-    Txt("Play music in any app, or your own songs right here, and your phone becomes a retro device you can actually press, spin and scrub.", Body, maxLines = 6)
-    Spacer(Modifier.height(10.dp))
-    Txt("To see what's playing, Android needs you to allow notification access. RetroDeck only reads the now-playing card — never your messages.", Small, maxLines = 6)
+    Txt("Allow notification access to show and control music playing in your other apps.", Body, maxLines = 4)
+    Spacer(Modifier.height(8.dp))
+    Txt("Only reads media playback — never your messages.", Small, maxLines = 3)
     Spacer(Modifier.height(6.dp))
     PrivacyLink()
     Spacer(Modifier.height(20.dp))
@@ -267,11 +282,11 @@ private fun Onboarding(onGrant: () -> Unit, onLibrary: () -> Unit) = Card {
 
 @Composable
 private fun AudioPrompt(onAllow: () -> Unit, onSkip: () -> Unit) = Card {
-    Txt("Make it move to your music", TextStyle(color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center), maxLines = 2)
+    Txt("Live audio meters", TextStyle(color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center), maxLines = 2)
     Spacer(Modifier.height(10.dp))
-    Txt("EQ bars, VU needles, boombox woofers and the pocket pet's dance all react to the real sound — not random wiggles.", Body, maxLines = 6)
-    Spacer(Modifier.height(10.dp))
-    Txt("Android calls this a microphone/audio permission. RetroDeck only reads the level of what your phone is playing; nothing is recorded, saved or sent.", Small, maxLines = 6)
+    Txt("Allow audio access so VU needles, EQ bars, and speakers move to the beat.", Body, maxLines = 4)
+    Spacer(Modifier.height(8.dp))
+    Txt("Nothing is recorded or saved.", Small, maxLines = 3)
     Spacer(Modifier.height(6.dp))
     PrivacyLink()
     Spacer(Modifier.height(20.dp))
@@ -291,11 +306,11 @@ private fun PrivacyLink() {
 }
 
 /**
- * First-visit hints: one small bubble at a time next to the thing it explains, with a single pulsing
- * ring. No backdrop, nothing else covered; tap the bubble (or wait) to move on.
+ * First-visit hints: one small bubble at a time next to the thing it explains, with a form-fitting
+ * spotlight cutout shaped to the target. No blocking scrim; tap the bubble (or wait) to move on.
  */
 @Composable
-private fun CoachMarks(key: String, steps: List<Pair<Rect, String>>, onDone: () -> Unit) {
+private fun CoachMarks(key: String, steps: List<Pair<CoachTarget, String>>, onDone: () -> Unit) {
     var i by remember(key) { mutableIntStateOf(0) }
     val step = i.coerceAtMost(steps.lastIndex)
     val (target, msg) = steps[step]
@@ -305,23 +320,70 @@ private fun CoachMarks(key: String, steps: List<Pair<Rect, String>>, onDone: () 
     val pulse by rememberInfiniteTransition(label = "pulse").animateFloat(0f, 1f, infiniteRepeatable(tween(1200), RepeatMode.Restart), label = "p")
     val ring = Color(0xFFFFB13B)
     val density = LocalDensity.current
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        Canvas(Modifier.fillMaxSize()) {
-            val r = maxOf(target.width, target.height) * 0.6f + 10f
-            drawCircle(ring, r, target.center, style = Stroke(4f))
-            drawCircle(ring.copy(alpha = 1f - pulse), r + pulse * 30f, target.center, style = Stroke(3f))
+    var bubbleSize by remember { mutableStateOf(IntSize.Zero) }
+
+    fun androidx.compose.ui.graphics.drawscope.DrawScope.drawTargetShape(
+        r: Rect,
+        shape: SpotShape,
+        color: Color,
+        style: DrawStyle = Fill,
+        blendMode: BlendMode = BlendMode.SrcOver,
+    ) {
+        when (shape) {
+            SpotShape.Oval -> drawOval(color, r.topLeft, r.size, style = style, blendMode = blendMode)
+            is SpotShape.RoundRect -> {
+                val rad = r.minDimension * shape.cornerFraction
+                rotate(shape.angleDegrees, r.center) {
+                    drawRoundRect(color, r.topLeft, r.size, CornerRadius(rad, rad), style = style, blendMode = blendMode)
+                }
+            }
         }
+    }
+
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        Canvas(
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen },
+        ) {
+            val baseRect = target.rect.inflate(5.dp.toPx())
+            val pulseRect = baseRect.inflate(pulse * 10.dp.toPx())
+            drawRect(Color.Black.copy(alpha = 0.34f))
+            drawTargetShape(baseRect, target.shape, Color.Black, style = Fill, blendMode = BlendMode.Clear)
+            drawTargetShape(baseRect, target.shape, ring, style = Stroke(2.5.dp.toPx()))
+            drawTargetShape(pulseRect, target.shape, ring.copy(alpha = (1f - pulse) * 0.7f), style = Stroke(2.dp.toPx()))
+        }
+
         val bubbleW = minOf(maxWidth - 32.dp, 280.dp)
-        val estH = 86.dp
-        val r = with(density) { (maxOf(target.width, target.height) * 0.6f + 22f).toDp() }
-        val cx = with(density) { target.center.x.toDp() }
-        val cy = with(density) { target.center.y.toDp() }
-        val below = cy + r + estH < maxHeight - 16.dp
-        val x = (cx - bubbleW / 2).coerceIn(16.dp, maxWidth - bubbleW - 16.dp)
-        val y = if (below) cy + r + 8.dp else cy - r - estH - 8.dp
+        val measuredH = with(density) { if (bubbleSize.height > 0) bubbleSize.height.toDp() else 92.dp }
+        val padPx = with(density) { 5.dp.toPx() }
+        val baseRect = target.rect.inflate(padPx)
+        val angleRad = when (val s = target.shape) {
+            is SpotShape.RoundRect -> Math.toRadians(s.angleDegrees.toDouble())
+            SpotShape.Oval -> 0.0
+        }
+        val halfH = (abs(baseRect.height / 2f * cos(angleRad)) + abs(baseRect.width / 2f * sin(angleRad))).toFloat()
+        val topBound = with(density) { (baseRect.center.y - halfH).toDp() }
+        val bottomBound = with(density) { (baseRect.center.y + halfH).toDp() }
+        val cx = with(density) { baseRect.center.x.toDp() }
+
+        val gap = 14.dp
+        val vMargin = 20.dp
+        val maxY = (maxHeight - measuredH - vMargin).coerceAtLeast(vMargin)
+        val belowY = bottomBound + gap
+        val aboveY = topBound - measuredH - gap
+        val y = when {
+            belowY + measuredH <= maxHeight - vMargin -> belowY
+            aboveY >= vMargin -> aboveY
+            (maxHeight - bottomBound) >= topBound -> belowY.coerceIn(vMargin, maxY)
+            else -> aboveY.coerceIn(vMargin, maxY)
+        }
+        val x = (cx - bubbleW / 2).coerceIn(16.dp, (maxWidth - bubbleW - 16.dp).coerceAtLeast(16.dp))
+
         Column(
             Modifier
                 .offset { androidx.compose.ui.unit.IntOffset(x.roundToPx(), y.roundToPx()) }
+                .onSizeChanged { bubbleSize = it }
                 .width(bubbleW)
                 .clip(RoundedCornerShape(16.dp))
                 .background(Color(0xF01C1D22))
@@ -330,7 +392,7 @@ private fun CoachMarks(key: String, steps: List<Pair<Rect, String>>, onDone: () 
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Txt(msg, TextStyle(color = Color.White, fontSize = 14.sp, lineHeight = 19.sp), maxLines = 3)
+            Txt(msg, TextStyle(color = Color.White, fontSize = 14.sp, lineHeight = 19.sp), maxLines = 5)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 if (steps.size > 1) Txt("${step + 1} / ${steps.size}", TextStyle(color = Color(0xFF8E93A0), fontSize = 12.sp))
                 Spacer(Modifier.weight(1f))
@@ -447,9 +509,7 @@ private fun SkinPicker(
                 Chip("My music", onClick = onOpenLibrary)
                 if (onAddWidget != null) Chip("+ Home widget", onClick = onAddWidget)
                 Chip("? Tips", onClick = onShowTips)
-                val sfxOn = "sfx_off" !in flags
                 val hapticsOn = "haptics_off" !in flags
-                Chip(if (sfxOn) "Clicks: On" else "Clicks: Off") { SkinPrefs.setFlag("sfx_off", sfxOn) }
                 Chip(if (hapticsOn) "Haptics: On" else "Haptics: Off") { SkinPrefs.setFlag("haptics_off", hapticsOn) }
                 Chip("Share", onClick = onShare)
             }
@@ -547,8 +607,9 @@ private fun SkinPicker(
                         TextStyle(color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold),
                     )
                     Txt(
-                        "Drop your request in a Google Play Store review and we'll build it for the next update — we read every single review, and your feedback really matters.",
+                        "Drop your request in a Google Play review and we'll build it for an upcoming update — we read every review.",
                         TextStyle(color = Color(0xFFB5BAC6), fontSize = 12.sp, lineHeight = 17.sp),
+                        maxLines = Int.MAX_VALUE,
                     )
                     Box(
                         Modifier
@@ -565,7 +626,7 @@ private fun SkinPicker(
                 }
                 }
             }
-            Txt("A = colors from the album art · rainbow = your own color", TextStyle(color = Color(0xFF6E7380), fontSize = 11.sp), Modifier.padding(top = 10.dp))
+            Txt("A = colors from the album art · rainbow = your own color", TextStyle(color = Color(0xFF6E7380), fontSize = 11.sp), Modifier.padding(top = 10.dp), maxLines = 2)
         }
     }
     editing?.let { id ->

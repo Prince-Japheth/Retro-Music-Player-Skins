@@ -148,14 +148,14 @@ private fun StreetBoxDevice(env: SkinEnv) {
         }
         val k = listOf("◀◀" to "REW", "▶" to "PLAY", "▶▶" to "F.FWD", "■" to "STOP", "–" to "VOL", "+" to "VOL")
         val acts = listOf<() -> Unit>({ env.actions.previous() }, { env.actions.playPause() }, { env.actions.next() }, { env.actions.stop() }, { env.actions.volumeDown() }, { env.actions.volumeUp() })
-        ArtTapZone(env) { if (np.art != null) cassetteArtRect(L.tape) else null }
+        ArtTapZone(env, SpotShape.RoundRect(0.08f)) { cassetteArtRect(L.tape) }
         val mk = L.modeKeys
         val keyFace = Color(0xFF2E3036)
         RubberKey({ env.actions.toggleShuffle() }, Modifier.at(mk[0]), keyFace, "SHUFFLE", ChromeHi, lit = np.shuffle,
             icon = { c, sz, col -> shuffleIcon(c, sz, col) })
         RubberKey({ env.actions.cycleRepeat() }, Modifier.at(mk[1]), keyFace, if (np.repeat == com.retrodeck.app.media.Repeat.One) "REPEAT 1" else "REPEAT", ChromeHi,
             lit = np.repeat != com.retrodeck.app.media.Repeat.Off, icon = { c, sz, col -> repeatIcon(c, sz, col) })
-        MenuAnchor(env, mk[2])
+        MenuAnchor(env, mk[2], SpotShape.RoundRect(0.24f))
         RubberKey({ env.actions.openMenu() }, Modifier.at(mk[2]), keyFace, "SKINS", ChromeHi, icon = { c, sz, col ->
             drawRect(col, c - Offset(sz * 0.45f, sz * 0.3f), Size(sz * 0.9f, sz * 0.12f))
             drawRect(col, c - Offset(sz * 0.45f, sz * 0.05f), Size(sz * 0.9f, sz * 0.12f))

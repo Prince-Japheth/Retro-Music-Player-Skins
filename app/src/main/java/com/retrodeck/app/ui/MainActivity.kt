@@ -122,7 +122,7 @@ class MainActivity : ComponentActivity() {
     private fun handleExtras(intent: Intent?) {
         intent ?: return
         intent.getStringExtra(EXTRA_SKIN)?.let { SkinPrefs.select(it) }
-        if (intent.getBooleanExtra(EXTRA_TIPS, false)) SkinPrefs.setFlag("tips_" + SkinPrefs.skinId.value, false)
+        if (intent.getBooleanExtra(EXTRA_TIPS, false)) SkinPrefs.setFlag("tips_v2_" + SkinPrefs.skinId.value, false)
         if (intent.hasExtra(EXTRA_VARIANT)) SkinPrefs.selectVariant(SkinPrefs.skinId.value, intent.getIntExtra(EXTRA_VARIANT, 0))
     }
 

@@ -54,25 +54,38 @@ fun DeviceBox(content: @Composable DeviceScope.() -> Unit) {
 }
 
 /**
- * Full-screen tap catcher under the controls: a tap that lands on the album art ([rect], read at tap
- * time) flips between the device-styled cover and the original image.
+ * Full-screen tap catcher under the controls: a tap that lands on the album art ([hitRect] or [rect],
+ * read at tap time) flips between the device-styled cover and the original image.
  */
 @androidx.compose.runtime.Composable
-fun DeviceScope.ArtTapZone(env: SkinEnv, rect: () -> Rect?) {
-    val r by androidx.compose.runtime.rememberUpdatedState(rect)
-    // keep the host informed of where the art is (it can move: layout, song changes)
-    androidx.compose.runtime.LaunchedEffect(env) {
-        while (true) { env.onArtAnchor(r()); kotlinx.coroutines.delay(500) }
+fun DeviceScope.ArtTapZone(
+    env: SkinEnv,
+    shape: SpotShape = SpotShape.RoundRect(0.08f),
+    hitRect: (() -> Rect?)? = null,
+    rect: () -> Rect?,
+) {
+    val view = androidx.compose.ui.platform.LocalView.current
+    val current = rect()
+    val hr by androidx.compose.runtime.rememberUpdatedState(hitRect ?: rect)
+    androidx.compose.runtime.LaunchedEffect(current, shape) {
+        env.onArtAnchor(current?.let { CoachTarget(it, shape) })
     }
     androidx.compose.foundation.layout.Box(
         Modifier.at(Rect(0f, 0f, w, h)).pointerInput(env.actions) {
-            detectTapGestures { p -> if (r()?.contains(p) == true) env.actions.toggleRawArt() }
+            detectTapGestures { p ->
+                if (hr()?.contains(p) == true) {
+                    com.retrodeck.app.ui.render.TactileEngine.playPress(view)
+                    env.actions.toggleRawArt()
+                }
+            }
         },
     )
 }
 
 /** Tells the host where this device's theme-menu control is (first-visit tips point at it). */
 @androidx.compose.runtime.Composable
-fun MenuAnchor(env: SkinEnv, rect: Rect) {
-    androidx.compose.runtime.LaunchedEffect(rect) { env.onMenuAnchor(rect) }
+fun MenuAnchor(env: SkinEnv, rect: Rect, shape: SpotShape = SpotShape.RoundRect(0.25f)) {
+    androidx.compose.runtime.LaunchedEffect(rect, shape) {
+        env.onMenuAnchor(CoachTarget(rect, shape))
+    }
 }

@@ -137,7 +137,10 @@ private fun AnalogWoodDevice(env: SkinEnv) {
         val L = remember(w, h, env.form, safeTop, safeBottom) { awLayout(this, env.form) }
         Canvas(Modifier.at(Rect(0f, 0f, w, h))) { drawAwBody(L, fin, np) }
         Canvas(Modifier.at(L.dial)) { drawDial(np, pos, fin, time.value, env.rawArt) }
-        ArtTapZone(env) { if (np.art != null) L.dial else null }
+        ArtTapZone(env, SpotShape.Oval, hitRect = { L.dial }) {
+            val side = L.dial.height * 0.9f
+            Rect(Offset(L.dial.left + L.dial.width * 0.6f, L.dial.center.y), side / 2f)
+        }
         L.meters.forEachIndexed { i, r -> Canvas(Modifier.at(r)) { drawVu(if (i == 0) "LEFT" else "RIGHT", clock, i * 3) } }
         KnobControl(Modifier.at(L.volume), 28f, fin.plate.lighten(0.3f)) { d -> if (d > 0) env.actions.volumeUp() else env.actions.volumeDown() }
         KnobControl(Modifier.at(L.tuning), 14f, fin.plate.lighten(0.3f)) { d -> env.actions.seekBy(d * 5_000L) }
@@ -147,7 +150,7 @@ private fun AnalogWoodDevice(env: SkinEnv) {
         )
         val ups = listOf(false, np.isPlaying, false, np.shuffle, np.repeat != com.retrodeck.app.media.Repeat.Off, false)
         L.toggles.forEachIndexed { i, r -> ToggleControl(acts[i], Modifier.at(r), up = ups[i]) }
-        MenuAnchor(env, L.toggles[5])
+        MenuAnchor(env, L.toggles[5], SpotShape.RoundRect(0.45f))
         Pressable({ env.actions.playPause() }, Modifier.at(L.power)) { pressed ->
             val rr = rrect(Rect(Offset.Zero, size), size.height * 0.2f)
             if (!pressed) dropShadow(rr, blur = 6f, dy = 4f)
@@ -228,24 +231,31 @@ private fun DrawScope.drawDial(np: NowPlaying, pos: Long, fin: AwFinish, timeMs:
     val glowC = fin.dial
     drawRect(Brush.verticalGradient(listOf(Color.Transparent, glowC.copy(alpha = 0.10f), Color.Transparent), 0f, size.height * 0.6f))
     // the album cover lit from behind the dial glass, in the backlight's color, fading into the dark
-    np.art?.asImageBitmap()?.let { img ->
-        // Stays inside the dial glass and melts into it on every side (soft round mask) — no hard square.
-        val side = size.height * 0.96f
-        val c = Offset(size.width * 0.6f, size.height / 2)
-        val r = Rect(c, side / 2)
-        val win = Rect(Offset.Zero, size)
-        clipRect(0f, 0f, size.width, size.height) {
-            drawContext.canvas.saveLayer(win, androidx.compose.ui.graphics.Paint())
-            if (raw) drawArtStyled(img, r, alpha = 0.9f) else drawArtStyled(img, r, alpha = 0.5f, filter = monoTint(glowC))
-            drawRect(
-                Brush.radialGradient(
-                    listOf(Color.Black, Color.Black, Color.Black.copy(alpha = if (raw) 0.7f else 0.45f), Color.Transparent),
-                    c, side * 0.52f,
-                ),
-                blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
-            )
-            drawContext.canvas.restore()
+    val img = np.art?.asImageBitmap()
+    val side = size.height * 0.96f
+    val c = Offset(size.width * 0.6f, size.height / 2)
+    val artRect = Rect(c, side / 2)
+    val win = Rect(Offset.Zero, size)
+    clipRect(0f, 0f, size.width, size.height) {
+        drawContext.canvas.saveLayer(win, androidx.compose.ui.graphics.Paint())
+        if (img != null) {
+            if (raw) drawArtStyled(img, artRect, alpha = 0.9f) else drawArtStyled(img, artRect, alpha = 0.5f, filter = monoTint(glowC))
+        } else if (raw) {
+            drawArt(null, artRect, np.album.ifBlank { np.title })
+        } else {
+            drawCircle(glowC.copy(alpha = 0.14f), side * 0.45f, c)
+            drawCircle(glowC.copy(alpha = 0.34f), side * 0.36f, c, style = Stroke(2f))
+            drawCircle(glowC.copy(alpha = 0.25f), side * 0.22f, c, style = Stroke(1.5f))
+            drawCircle(glowC.copy(alpha = 0.4f), side * 0.08f, c)
         }
+        drawRect(
+            Brush.radialGradient(
+                listOf(Color.Black, Color.Black, Color.Black.copy(alpha = if (raw) 0.7f else 0.45f), Color.Transparent),
+                c, side * 0.52f,
+            ),
+            blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+        )
+        drawContext.canvas.restore()
     }
     val l = size.width * 0.1f
     val r = size.width * 0.95f

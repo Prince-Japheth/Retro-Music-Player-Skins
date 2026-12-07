@@ -240,12 +240,12 @@ private fun PocketColorDevice(env: SkinEnv) {
         }
         // ---- live LCD
         Canvas(Modifier.at(L.lcd)) {
-            clipRect { drawPocketColorLcd(np, pos, art ?: placeholder, time.value, if (env.rawArt) rawImg else null) }
+            clipRect { drawPocketColorLcd(np, pos, art ?: placeholder, time.value, if (env.rawArt) rawImg else null, rawMode = env.rawArt) }
             lcdGrid(Rect(Offset.Zero, size), size.width / 160f, Color.Black.copy(alpha = 0.06f))
             glassGlare(rrect(Rect(Offset.Zero, size), 2f), 0.8f)
         }
         // ---- controls
-        ArtTapZone(env) { val vp = L.lcd.width / 160f; Rect(L.lcd.left + 50 * vp, L.lcd.top + 8 * vp, L.lcd.left + 110 * vp, L.lcd.top + 68 * vp) }
+        ArtTapZone(env, SpotShape.RoundRect(0.06f)) { val vp = L.lcd.width / 160f; Rect(L.lcd.left + 50 * vp, L.lcd.top + 8 * vp, L.lcd.left + 110 * vp, L.lcd.top + 68 * vp) }
         DPadControl(Modifier.at(L.dpad), buttonsFor(body), painter = if (isBlossom(body)) { r, a -> blossomDpad(r, a) } else null) { arm ->
             when (arm) { 0 -> env.actions.volumeUp(); 1 -> env.actions.next(); 2 -> env.actions.volumeDown(); else -> env.actions.previous() }
         }
@@ -262,7 +262,11 @@ private fun PocketColorDevice(env: SkinEnv) {
             PillButton({ env.actions.cycleRepeat() }, Modifier.at(L.start), pillsFor(body))
             PillButton({ env.actions.openMenu() }, Modifier.at(L.menu), pillsFor(body))
         }
-        MenuAnchor(env, L.menu)
+        MenuAnchor(
+            env,
+            Rect(L.menu.left + L.menu.width * 0.08f, L.menu.top + L.menu.height * 0.15f, L.menu.right - L.menu.width * 0.08f, L.menu.bottom - L.menu.height * 0.15f),
+            SpotShape.RoundRect(0.5f),
+        )
     }
 }
 
@@ -351,7 +355,7 @@ private val Sky = listOf(Color(0xFF8FD3FF), Color(0xFF7CC4F7), Color(0xFF68B3EE)
 private val Cream = Color(0xFFF8F4E3)
 private val LcdInk = Color(0xFF202030)
 
-fun DrawScope.drawPocketColorLcd(np: NowPlaying, pos: Long, art: ImageBitmap?, timeMs: Long, raw: ImageBitmap? = null) {
+fun DrawScope.drawPocketColorLcd(np: NowPlaying, pos: Long, art: ImageBitmap?, timeMs: Long, raw: ImageBitmap? = null, rawMode: Boolean = false) {
     val vp = size.width / 160f
     fun r(x: Float, y: Float, w: Float, h: Float) = Rect(x * vp, y * vp, (x + w) * vp, (y + h) * vp)
     // sky bands
@@ -380,7 +384,7 @@ fun DrawScope.drawPocketColorLcd(np: NowPlaying, pos: Long, art: ImageBitmap?, t
     val ar = r(50f, 8f, 60f, 60f)
     drawRect(LcdInk, ar.topLeft, ar.size)
     drawRect(Color.White, r(51f, 9f, 58f, 58f).topLeft, r(51f, 9f, 58f, 58f).size)
-    if (raw != null) drawArt(raw, r(53f, 11f, 54f, 54f), np.album) else drawArt(art, r(53f, 11f, 54f, 54f), np.album.ifBlank { np.title }, pixelated = true)
+    if (rawMode || raw != null) drawArt(raw, r(53f, 11f, 54f, 54f), np.album.ifBlank { np.title }) else drawArt(art, r(53f, 11f, 54f, 54f), np.album.ifBlank { np.title }, pixelated = true)
     // dialog box
     val box = r(3f, 75f, 154f, 66f)
     drawRect(LcdInk, box.topLeft, box.size)
