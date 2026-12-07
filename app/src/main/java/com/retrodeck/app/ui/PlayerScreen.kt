@@ -509,7 +509,9 @@ private fun SkinPicker(
                 Chip("My music", onClick = onOpenLibrary)
                 if (onAddWidget != null) Chip("+ Home widget", onClick = onAddWidget)
                 Chip("? Tips", onClick = onShowTips)
+                val sfxOn = "sfx_off" !in flags
                 val hapticsOn = "haptics_off" !in flags
+                Chip(if (sfxOn) "Clicks: On" else "Clicks: Off") { SkinPrefs.setFlag("sfx_off", sfxOn) }
                 Chip(if (hapticsOn) "Haptics: On" else "Haptics: Off") { SkinPrefs.setFlag("haptics_off", hapticsOn) }
                 Chip("Share", onClick = onShare)
             }
