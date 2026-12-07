@@ -186,6 +186,32 @@ class RetroWidget : GlanceAppWidget(errorUiLayout = R.layout.widget_preview) {
     }
 
     companion object {
+        private fun previewSizePx(context: Context): Pair<Float, Float> {
+            val mgr = android.appwidget.AppWidgetManager.getInstance(context)
+            val provider = android.content.ComponentName(context, RetroWidgetReceiver::class.java)
+            val ids = runCatching { mgr.getAppWidgetIds(provider) }.getOrNull() ?: intArrayOf()
+            val placedAspect = ids.firstNotNullOfOrNull { id ->
+                val opts = mgr.getAppWidgetOptions(id)
+                val minW = opts.getInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
+                val maxH = opts.getInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
+                if (minW > 40 && maxH > 40) {
+                    val ratio = minW.toFloat() / maxH.toFloat()
+                    if (ratio in 1.1f..2.25f) ratio else null
+                } else null
+            }
+            val aspect = placedAspect ?: run {
+                val dm = context.resources.displayMetrics
+                val widthDp = dm.widthPixels / dm.density
+                val heightDp = dm.heightPixels / dm.density
+                val estW = (widthDp - 32f).coerceAtLeast(250f)
+                val estH = (heightDp * 0.242f).coerceIn(175f, 235f)
+                (estW / estH).coerceIn(1.55f, 1.85f)
+            }
+            val w = 540f
+            val h = (w / aspect).coerceIn(270f, 420f)
+            return w to h
+        }
+
         fun buildPreviewRemoteViews(context: Context): RemoteViews {
             val rv = RemoteViews(context.packageName, R.layout.widget_preview)
             runCatching {
@@ -207,8 +233,7 @@ class RetroWidget : GlanceAppWidget(errorUiLayout = R.layout.widget_preview) {
                 }
                 val custom = com.retrodeck.app.ui.skins.resolveBodyColor(variant, SkinPrefs.customColors.value[skin.id], np.art)
                 val rawArt = "raw_${skin.id}" in SkinPrefs.flags.value
-                val w = 560f
-                val h = 224f
+                val (w, h) = previewSizePx(context)
                 val geo = skin.widgetLayout(w, h)
                 val frame = WidgetFrame(np, variant, np.art, geo, battery = BatteryMonitor.state.value, custom = custom, rawArt = rawArt)
                 val img = ImageBitmap(w.toInt(), h.toInt())
@@ -230,7 +255,8 @@ class RetroWidget : GlanceAppWidget(errorUiLayout = R.layout.widget_preview) {
                 val variant = SkinPrefs.variantOf(skin.id)
                 val customArgb = SkinPrefs.customColors.value[skin.id]
                 val rawArt = "raw_${skin.id}" in SkinPrefs.flags.value
-                val sig = "${skin.id}:$variant:${customArgb ?: 0}:$rawArt"
+                val (_, h) = previewSizePx(context)
+                val sig = "v2:${skin.id}:$variant:${customArgb ?: 0}:$rawArt:${h.toInt()}"
                 val prefs = context.getSharedPreferences("widget_preview_meta", Context.MODE_PRIVATE)
                 val lastSig = prefs.getString("last_preview_sig", null)
                 val hasGenerated = mgr.getInstalledProvidersForPackage(context.packageName, null)
