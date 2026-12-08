@@ -1,6 +1,8 @@
 package com.retrodeck.app.ui
 
 import androidx.activity.compose.BackHandler
+import com.retrodeck.app.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.RepeatMode
@@ -185,8 +187,8 @@ fun PlayerScreen(
             val a = artAnchor
             if (m != null && a != null) {
                 val steps = listOf(
-                    m to "Themes, colors & your home-screen widget live here.",
-                    a to "Tap the cover to switch between device style and full-color art.",
+                    m to stringResource(R.string.hint_menu),
+                    a to stringResource(R.string.hint_art),
                 )
                 CoachMarks(skin.id, steps) { SkinPrefs.setFlag("tips_v2_${skin.id}", true) }
             }
@@ -269,37 +271,37 @@ private val Small = TextStyle(color = Color(0xFF8E93A0), fontSize = 13.sp, textA
 private fun Onboarding(onGrant: () -> Unit, onLibrary: () -> Unit) = Card {
     Txt("RetroDeck", TextStyle(color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Black))
     Spacer(Modifier.height(10.dp))
-    Txt("Allow notification access to show and control music playing in your other apps.", Body, maxLines = 4)
+    Txt(stringResource(R.string.onboarding_body), Body, maxLines = 4)
     Spacer(Modifier.height(8.dp))
-    Txt("Only reads media playback — never your messages.", Small, maxLines = 3)
+    Txt(stringResource(R.string.onboarding_privacy), Small, maxLines = 3)
     Spacer(Modifier.height(6.dp))
     PrivacyLink()
     Spacer(Modifier.height(20.dp))
-    PrimaryButton("Allow access", onGrant)
+    PrimaryButton(stringResource(R.string.onboarding_allow), onGrant)
     Spacer(Modifier.height(10.dp))
-    SecondaryButton("Play songs on this phone", onLibrary)
+    SecondaryButton(stringResource(R.string.onboarding_local), onLibrary)
 }
 
 @Composable
 private fun AudioPrompt(onAllow: () -> Unit, onSkip: () -> Unit) = Card {
-    Txt("Live audio meters", TextStyle(color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center), maxLines = 2)
+    Txt(stringResource(R.string.audio_title), TextStyle(color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center), maxLines = 2)
     Spacer(Modifier.height(10.dp))
-    Txt("Allow audio access so VU needles, EQ bars, and speakers move to the beat.", Body, maxLines = 4)
+    Txt(stringResource(R.string.audio_body), Body, maxLines = 4)
     Spacer(Modifier.height(8.dp))
-    Txt("Nothing is recorded or saved.", Small, maxLines = 3)
+    Txt(stringResource(R.string.audio_privacy), Small, maxLines = 3)
     Spacer(Modifier.height(6.dp))
     PrivacyLink()
     Spacer(Modifier.height(20.dp))
-    PrimaryButton("Allow", onAllow)
+    PrimaryButton(stringResource(R.string.allow), onAllow)
     Spacer(Modifier.height(10.dp))
-    SecondaryButton("Not now", onSkip)
+    SecondaryButton(stringResource(R.string.not_now), onSkip)
 }
 
 @Composable
 private fun PrivacyLink() {
     val context = LocalContext.current
     val url = "https://alvistech.vercel.app/retrodeck/privacy"
-    Txt("Privacy policy", TextStyle(color = Color(0xFFFFB13B), fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
+    Txt(stringResource(R.string.privacy_policy), TextStyle(color = Color(0xFFFFB13B), fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
         modifier = Modifier.clickable {
             context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
         })
@@ -396,7 +398,7 @@ private fun CoachMarks(key: String, steps: List<Pair<CoachTarget, String>>, onDo
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 if (steps.size > 1) Txt("${step + 1} / ${steps.size}", TextStyle(color = Color(0xFF8E93A0), fontSize = 12.sp))
                 Spacer(Modifier.weight(1f))
-                Txt(if (last) "Got it" else "Next", TextStyle(color = ring, fontSize = 14.sp, fontWeight = FontWeight.Bold))
+                Txt(if (last) stringResource(R.string.got_it) else stringResource(R.string.next), TextStyle(color = ring, fontSize = 14.sp, fontWeight = FontWeight.Bold))
             }
         }
     }
@@ -434,7 +436,7 @@ private fun TipsOverlay(skin: Skin, body: Color, anchor: Rect?, art: Rect?, onDo
             },
     ) {
         val widthPx = with(density) { minOf(maxWidth - 40.dp, 440.dp).toPx() }
-        val note = if (anchor != null) "The ringed button opens the theme menu: devices, colors and your home-screen widget." else null
+        val note = if (anchor != null) stringResource(R.string.hint_menu_ring) else null
         val lay = remember(widthPx, skin.id) { com.retrodeck.app.ui.skins.layoutTips(look, skin.name, skin.tips, note, widthPx) }
         // put the card top or bottom, whichever covers less of the spotlights (art + menu control)
         val hPx = with(density) { maxHeight.toPx() }
@@ -504,17 +506,17 @@ private fun SkinPicker(
                 .clickable(remember { MutableInteractionSource() }, null) {}
                 .padding(14.dp),
         ) {
-            Txt("Choose your device", TextStyle(color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Black))
+            Txt(stringResource(R.string.menu_title), TextStyle(color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Black))
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (!accessGranted) Chip("Connect music", highlight = true, onClick = onGrantAccess)
-                Chip("My music", onClick = onOpenLibrary)
-                if (onAddWidget != null) Chip("+ Home widget", onClick = onAddWidget)
-                Chip("? Tips", onClick = onShowTips)
+                if (!accessGranted) Chip(stringResource(R.string.menu_connect_music), highlight = true, onClick = onGrantAccess)
+                Chip(stringResource(R.string.menu_my_music), onClick = onOpenLibrary)
+                if (onAddWidget != null) Chip(stringResource(R.string.menu_home_widget), onClick = onAddWidget)
+                Chip(stringResource(R.string.menu_tips), onClick = onShowTips)
                 val sfxOn = "sfx_off" !in flags
                 val hapticsOn = "haptics_off" !in flags
-                Chip(if (sfxOn) "Clicks: On" else "Clicks: Off") { SkinPrefs.setFlag("sfx_off", sfxOn) }
-                Chip(if (hapticsOn) "Haptics: On" else "Haptics: Off") { SkinPrefs.setFlag("haptics_off", hapticsOn) }
-                Chip("Share", onClick = onShare)
+                Chip(if (sfxOn) stringResource(R.string.menu_clicks_on) else stringResource(R.string.menu_clicks_off)) { SkinPrefs.setFlag("sfx_off", sfxOn) }
+                Chip(if (hapticsOn) stringResource(R.string.menu_haptics_on) else stringResource(R.string.menu_haptics_off)) { SkinPrefs.setFlag("haptics_off", hapticsOn) }
+                Chip(stringResource(R.string.menu_share), onClick = onShare)
             }
             // open with the current device in view (it may be at the bottom of the list)
             // equal-height cards (sized to the tallest card's content, not a fixed height)
@@ -537,7 +539,7 @@ private fun SkinPicker(
                             .padding(10.dp),
                     ) {
                         Txt(s.name, TextStyle(color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold))
-                        Txt("${s.inspiredBy} · ${s.era}", TextStyle(color = Color(0xFF8E93A0), fontSize = 11.sp), maxLines = 2)
+                        Txt(skinDescription(s), TextStyle(color = Color(0xFF8E93A0), fontSize = 11.sp), maxLines = 2)
                         FlowRow(
                             Modifier.padding(top = 8.dp),
                             horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -557,7 +559,7 @@ private fun SkinPicker(
                                     .clickable { onVariant(s.id, VARIANT_DYNAMIC) },
                                 contentAlignment = Alignment.Center,
                             ) {
-                                if (artImg != null) Image(artImg, "Color from album art", Modifier.size(22.dp).clip(CircleShape), contentScale = ContentScale.Crop)
+                                if (artImg != null) Image(artImg, stringResource(R.string.menu_color_from_art), Modifier.size(22.dp).clip(CircleShape), contentScale = ContentScale.Crop)
                                 else Box(Modifier.size(22.dp).background(Brush.linearGradient(listOf(Color(0xFFFF5A36), Color(0xFF6C3CE0)))))
                                 Txt("A", TextStyle(color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Black))
                             }
@@ -581,7 +583,7 @@ private fun SkinPicker(
                                 Modifier.padding(top = 8.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF15161A)).padding(3.dp),
                                 horizontalArrangement = Arrangement.spacedBy(3.dp),
                             ) {
-                                listOf("Classic" to true, "Full height" to false).forEach { (label, isClassic) ->
+                                listOf(stringResource(R.string.menu_size_classic) to true, stringResource(R.string.menu_size_full) to false).forEach { (label, isClassic) ->
                                     val on = classic == isClassic
                                     Box(
                                         Modifier.clip(RoundedCornerShape(8.dp))
@@ -606,11 +608,11 @@ private fun SkinPicker(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Txt(
-                        "Want a new skin?",
+                        stringResource(R.string.menu_request_title),
                         TextStyle(color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold),
                     )
                     Txt(
-                        "Drop your request in a Google Play review and we'll build it for an upcoming update — we read every review.",
+                        stringResource(R.string.menu_request_body),
                         TextStyle(color = Color(0xFFB5BAC6), fontSize = 12.sp, lineHeight = 17.sp),
                         maxLines = Int.MAX_VALUE,
                     )
@@ -622,14 +624,14 @@ private fun SkinPicker(
                             .padding(horizontal = 12.dp, vertical = 7.dp),
                     ) {
                         Txt(
-                            "Request a skin on Google Play →",
+                            stringResource(R.string.menu_request_link),
                             TextStyle(color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold),
                         )
                     }
                 }
                 }
             }
-            Txt("A = colors from the album art · rainbow = your own color", TextStyle(color = Color(0xFF6E7380), fontSize = 11.sp), Modifier.padding(top = 10.dp), maxLines = 2)
+            Txt(stringResource(R.string.menu_swatch_legend), TextStyle(color = Color(0xFF6E7380), fontSize = 11.sp), Modifier.padding(top = 10.dp), maxLines = 2)
         }
     }
     editing?.let { id ->
@@ -673,13 +675,13 @@ private fun ColorPickerDialog(initial: Color, onDismiss: () -> Unit, onApply: (C
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Box(Modifier.size(52.dp).clip(CircleShape).background(color).border(2.dp, Color.White.copy(alpha = 0.3f), CircleShape))
                 Column {
-                    Txt("Custom color", TextStyle(color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Black))
+                    Txt(stringResource(R.string.color_title), TextStyle(color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Black))
                     Txt("#%06X".format(color.toArgb() and 0xFFFFFF), TextStyle(color = Color(0xFF8E93A0), fontSize = 13.sp))
                 }
             }
-            GradientBar("Hue", hue / 360f, Brush.horizontalGradient(Rainbow)) { hue = it * 360f }
-            GradientBar("Saturation", sat, Brush.horizontalGradient(listOf(Color.hsv(hue, 0f, value), Color.hsv(hue, 1f, value)))) { sat = it }
-            GradientBar("Brightness", value, Brush.horizontalGradient(listOf(Color.Black, Color.hsv(hue, sat, 1f)))) { value = it }
+            GradientBar(stringResource(R.string.color_hue), hue / 360f, Brush.horizontalGradient(Rainbow)) { hue = it * 360f }
+            GradientBar(stringResource(R.string.color_saturation), sat, Brush.horizontalGradient(listOf(Color.hsv(hue, 0f, value), Color.hsv(hue, 1f, value)))) { sat = it }
+            GradientBar(stringResource(R.string.color_brightness), value, Brush.horizontalGradient(listOf(Color.Black, Color.hsv(hue, sat, 1f)))) { value = it }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(0xFFE53935, 0xFFFB8C00, 0xFFFDD835, 0xFF43A047, 0xFF00ACC1, 0xFF3949AB, 0xFF8E24AA, 0xFF212121, 0xFFF5F5F5).forEach { argb ->
                     Box(
@@ -692,8 +694,8 @@ private fun ColorPickerDialog(initial: Color, onDismiss: () -> Unit, onApply: (C
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(Modifier.weight(1f)) { SecondaryButton("Cancel", onDismiss) }
-                Box(Modifier.weight(1f)) { PrimaryButton("Use this color") { onApply(color) } }
+                Box(Modifier.weight(1f)) { SecondaryButton(stringResource(R.string.cancel), onDismiss) }
+                Box(Modifier.weight(1f)) { PrimaryButton(stringResource(R.string.color_apply)) { onApply(color) } }
             }
         }
     }
@@ -737,9 +739,9 @@ private fun shareApp(context: android.content.Context) {
     val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
         type = "text/plain"
         putExtra(android.content.Intent.EXTRA_SUBJECT, "RetroDeck")
-        putExtra(android.content.Intent.EXTRA_TEXT, "Turn your phone into a retro music player — click wheels, cassettes, Game-style handhelds and more, for whatever you're playing. Get RetroDeck: $link")
+        putExtra(android.content.Intent.EXTRA_TEXT, context.getString(R.string.share_text, link))
     }
-    context.startActivity(android.content.Intent.createChooser(send, "Share RetroDeck").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+    context.startActivity(android.content.Intent.createChooser(send, context.getString(R.string.share_chooser)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
 }
 
 /** Opens RetroDeck's Google Play Store listing so users can leave a review / skin request. */
@@ -785,4 +787,20 @@ private fun EqualHeightGrid(minCell: androidx.compose.ui.unit.Dp, spacing: andro
             }
         }
     }
+}
+
+/** The device's description in the menu, in the user's language (device names stay as they are). */
+@Composable
+private fun skinDescription(s: com.retrodeck.app.ui.skins.Skin): String = when (s.id) {
+    "console" -> stringResource(R.string.skin_desc_console)
+    "pocketboy" -> stringResource(R.string.skin_desc_pocketboy)
+    "clickpod" -> stringResource(R.string.skin_desc_clickpod)
+    "walktape" -> stringResource(R.string.skin_desc_walktape)
+    "sidea" -> stringResource(R.string.skin_desc_sidea)
+    "pocketpet" -> stringResource(R.string.skin_desc_pocketpet)
+    "spindisc" -> stringResource(R.string.skin_desc_spindisc)
+    "streetbox" -> stringResource(R.string.skin_desc_streetbox)
+    "analogwood" -> stringResource(R.string.skin_desc_analogwood)
+    "dailyspin" -> stringResource(R.string.skin_desc_dailyspin)
+    else -> "${s.inspiredBy} · ${s.era}"
 }
