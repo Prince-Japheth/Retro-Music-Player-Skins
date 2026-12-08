@@ -1,6 +1,8 @@
 package com.retrodeck.app.ui
 
 import android.content.Intent
+import com.retrodeck.app.R
+import androidx.compose.ui.res.stringResource
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -66,7 +68,7 @@ import kotlinx.coroutines.withContext
 private val Accent = Color(0xFFFF5A36)
 
 /** How the library is ordered; tapping the active one again flips its direction. Remembered between visits. */
-private enum class SortBy(val label: String) { Title("Title"), Artist("Artist"), Album("Album"), Recent("Recently added") }
+private enum class SortBy(@androidx.annotation.StringRes val label: Int) { Title(R.string.sort_title), Artist(R.string.sort_artist), Album(R.string.sort_album), Recent(R.string.sort_recent) }
 
 private fun sorted(songs: List<Song>, by: SortBy, reversed: Boolean): List<Song> {
     val ci = String.CASE_INSENSITIVE_ORDER
@@ -79,9 +81,10 @@ private fun sorted(songs: List<Song>, by: SortBy, reversed: Boolean): List<Song>
     return songs.sortedWith(if (reversed) c.reversed() else c)
 }
 
+@Composable
 private fun directionLabel(by: SortBy, reversed: Boolean) = when (by) {
-    SortBy.Recent -> if (reversed) "oldest" else "newest"
-    else -> if (reversed) "Z–A" else "A–Z"
+    SortBy.Recent -> if (reversed) stringResource(R.string.sort_oldest) else stringResource(R.string.sort_newest)
+    else -> if (reversed) stringResource(R.string.sort_za) else stringResource(R.string.sort_az)
 }
 private val Muted = Color(0xFF8E93A0)
 
@@ -128,8 +131,8 @@ fun LibrarySheet(np: NowPlaying, onDismiss: () -> Unit) {
                 .clickable(remember { MutableInteractionSource() }, null) {}
                 .padding(16.dp),
         ) {
-            Txt("Your music", TextStyle(color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Black))
-            Txt("Songs on this phone, played right here in RetroDeck.", TextStyle(color = Muted, fontSize = 12.sp), Modifier.padding(top = 2.dp, bottom = 12.dp), maxLines = 2)
+            Txt(stringResource(R.string.library_title), TextStyle(color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Black))
+            Txt(stringResource(R.string.library_subtitle), TextStyle(color = Muted, fontSize = 12.sp), Modifier.padding(top = 2.dp, bottom = 12.dp), maxLines = 2)
             when {
                 !granted -> AccessPrompt(refused) {
                     if (!refused) ask.launch(LocalLibrary.permission)
@@ -138,28 +141,28 @@ fun LibrarySheet(np: NowPlaying, onDismiss: () -> Unit) {
                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                     )
                 }
-                songs == null -> Note("Looking for songs…")
-                songs!!.isEmpty() -> Note("No songs on this phone yet. Music files you download or copy onto it show up here automatically.")
+                songs == null -> Note(stringResource(R.string.library_loading))
+                songs!!.isEmpty() -> Note(stringResource(R.string.library_empty))
                 else -> {
                     SearchField(query) { query = it }
                     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Chip("Shuffle all", highlight = true) {
+                        Chip(stringResource(R.string.library_shuffle_all), highlight = true) {
                             LocalPlayer.play(context, shown, (shown.indices).random(), shuffle = true)
                             onDismiss()
                         }
                         Spacer(Modifier.weight(1f))
-                        Txt(if (shown.size == 1) "1 song" else "${shown.size} songs", TextStyle(color = Muted, fontSize = 12.sp))
+                        Txt(context.resources.getQuantityString(R.plurals.library_count, shown.size, shown.size), TextStyle(color = Muted, fontSize = 12.sp))
                     }
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         SortBy.entries.forEach { option ->
                             val active = option == sortBy
-                            SortPill(if (active) "${option.label} · ${directionLabel(option, reversed)}" else option.label, active) {
+                            SortPill(if (active) "${stringResource(option.label)} · ${directionLabel(option, reversed)}" else stringResource(option.label), active) {
                                 if (active) reversed = !reversed else { sortBy = option; reversed = false }
                                 prefs.edit().putString("sort", sortBy.name).putBoolean("sort_reversed", reversed).apply()
                             }
                         }
                     }
-                    if (shown.isEmpty()) Note("No songs match \"${query.trim()}\".")
+                    if (shown.isEmpty()) Note(stringResource(R.string.library_no_match, query.trim()))
                     LazyColumn(Modifier.fillMaxWidth()) {
                         itemsIndexed(shown, key = { _, s -> s.id }) { i, s ->
                             SongRow(s, playing = ours && np.title == s.title && np.artist == s.artist) {
@@ -177,13 +180,13 @@ fun LibrarySheet(np: NowPlaying, onDismiss: () -> Unit) {
 @Composable
 private fun AccessPrompt(refused: Boolean, onClick: () -> Unit) = Column(horizontalAlignment = Alignment.CenterHorizontally) {
     Txt(
-        if (refused) "Access to your music is off. Turn on Music and audio in RetroDeck's settings to play your songs here."
-        else "RetroDeck can play the songs stored on this phone, on any skin. It only reads your music files.",
+        if (refused) stringResource(R.string.library_access_off)
+        else stringResource(R.string.library_access_ask),
         TextStyle(color = Color(0xFFCFD2DA), fontSize = 14.sp, textAlign = TextAlign.Center, lineHeight = 20.sp),
         maxLines = 4,
     )
     Spacer(Modifier.height(16.dp))
-    PrimaryButton(if (refused) "Open settings" else "Allow access to your music", onClick)
+    PrimaryButton(if (refused) stringResource(R.string.library_open_settings) else stringResource(R.string.library_allow), onClick)
 }
 
 @Composable
@@ -208,7 +211,7 @@ private fun SearchField(value: String, onChange: (String) -> Unit) {
     Box(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.08f)).padding(horizontal = 14.dp, vertical = 11.dp),
     ) {
-        if (value.isEmpty()) Txt("Search songs, artists, albums", TextStyle(color = Muted, fontSize = 14.sp))
+        if (value.isEmpty()) Txt(stringResource(R.string.library_search), TextStyle(color = Muted, fontSize = 14.sp))
         BasicTextField(
             value = value,
             onValueChange = onChange,
