@@ -73,8 +73,8 @@ object LocalLibrary {
                     out += Song(
                         id = songId,
                         uri = ContentUris.withAppendedId(collection, songId),
-                        title = c.getString(title)?.takeIf { it.isNotBlank() } ?: "Untitled",
-                        artist = c.getString(artist)?.takeIf { it.isNotBlank() && it != MediaStore.UNKNOWN_STRING } ?: "Unknown artist",
+                        title = c.getString(title)?.takeIf { it.isNotBlank() } ?: context.getString(com.retrodeck.app.R.string.untitled),
+                        artist = c.getString(artist)?.takeIf { it.isNotBlank() && it != MediaStore.UNKNOWN_STRING } ?: context.getString(com.retrodeck.app.R.string.unknown_artist),
                         album = c.getString(album)?.takeIf { it != MediaStore.UNKNOWN_STRING }.orEmpty(),
                         durationMs = c.getLong(duration),
                         dateAdded = c.getLong(added),
