@@ -190,14 +190,18 @@ class RetroWidget : GlanceAppWidget(errorUiLayout = R.layout.widget_preview) {
             val mgr = android.appwidget.AppWidgetManager.getInstance(context)
             val provider = android.content.ComponentName(context, RetroWidgetReceiver::class.java)
             val ids = runCatching { mgr.getAppWidgetIds(provider) }.getOrNull() ?: intArrayOf()
-            val placedAspect = ids.firstNotNullOfOrNull { id ->
+            var placedAspect: Float? = null
+            for (id in ids) {
                 val opts = mgr.getAppWidgetOptions(id)
                 val minW = opts.getInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
                 val maxH = opts.getInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
                 if (minW > 40 && maxH > 40) {
                     val ratio = minW.toFloat() / maxH.toFloat()
-                    if (ratio in 1.1f..2.25f) ratio else null
-                } else null
+                    if (ratio in 1.1f..2.25f) {
+                        placedAspect = ratio
+                        break
+                    }
+                }
             }
             val aspect = placedAspect ?: run {
                 val dm = context.resources.displayMetrics
