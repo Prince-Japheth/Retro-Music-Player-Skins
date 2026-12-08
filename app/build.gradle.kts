@@ -39,6 +39,8 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            // ships native debug symbols in the bundle so Play can read crash reports (clears the review warning)
+            ndk { debugSymbolLevel = "SYMBOL_TABLE" }
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
             // Don't embed git info in the APK (and don't read .git during builds).
