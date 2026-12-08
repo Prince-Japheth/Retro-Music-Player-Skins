@@ -1,6 +1,96 @@
 <resources>
-    <string name="app_name">Retro Music Player &amp; Widget</string>
+    <!-- App, launcher and system-facing labels -->
+    <string name="app_name" translatable="false">Retro Music Player &amp; Widget</string>
     <string name="listener_label">RetroDeck now-playing reader</string>
     <string name="widget_label">RetroDeck player</string>
     <string name="widget_description">Your current song in your RetroDeck skin</string>
+
+    <!-- First run -->
+    <string name="onboarding_body">Allow notification access to show and control music playing in your other apps.</string>
+    <string name="onboarding_privacy">Only reads media playback, never your messages.</string>
+    <string name="onboarding_allow">Allow access</string>
+    <string name="onboarding_local">Play songs on this phone</string>
+    <string name="audio_title">Live audio meters</string>
+    <string name="audio_body">Allow audio access so VU needles, EQ bars, and speakers move to the beat.</string>
+    <string name="audio_privacy">Nothing is recorded or saved.</string>
+    <string name="allow">Allow</string>
+    <string name="not_now">Not now</string>
+    <string name="privacy_policy">Privacy policy</string>
+
+    <!-- First-visit hints -->
+    <string name="hint_menu">Themes, colors &amp; your home-screen widget live here.</string>
+    <string name="hint_art">Tap the cover to switch between device style and full-color art.</string>
+    <string name="got_it">Got it</string>
+    <string name="next">Next</string>
+    <string name="hint_menu_ring">The ringed button opens the theme menu: devices, colors and your home-screen widget.</string>
+
+    <!-- Device menu -->
+    <string name="menu_title">Choose your device</string>
+    <string name="menu_connect_music">Connect music</string>
+    <string name="menu_my_music">My music</string>
+    <string name="menu_home_widget">+ Home widget</string>
+    <string name="menu_tips">\? Tips</string>
+    <string name="menu_clicks_on">Clicks: On</string>
+    <string name="menu_clicks_off">Clicks: Off</string>
+    <string name="menu_haptics_on">Haptics: On</string>
+    <string name="menu_haptics_off">Haptics: Off</string>
+    <string name="menu_share">Share</string>
+    <string name="menu_color_from_art">Color from album art</string>
+    <string name="menu_size_classic">Classic</string>
+    <string name="menu_size_full">Full height</string>
+    <string name="menu_request_title">Want a new skin?</string>
+    <string name="menu_request_body">Drop your request in a Google Play review and we\'ll build it for an upcoming update. We read every review.</string>
+    <string name="menu_request_link">Request a skin on Google Play →</string>
+    <string name="menu_swatch_legend">A = colors from the album art · rainbow = your own color</string>
+
+    <!-- Device descriptions in the menu (the device names themselves are brand names and stay as they are) -->
+    <string name="skin_desc_console">Color handheld game system · late 90s</string>
+    <string name="skin_desc_pocketboy">Brick handheld game system · 1989</string>
+    <string name="skin_desc_clickpod">Click-wheel MP3 player · 2000s</string>
+    <string name="skin_desc_walktape">Portable cassette player · 80s</string>
+    <string name="skin_desc_sidea">Upright cassette player · 80s</string>
+    <string name="skin_desc_pocketpet">90s keychain virtual pet · 1996</string>
+    <string name="skin_desc_spindisc">Portable CD player · late 90s</string>
+    <string name="skin_desc_streetbox">80s boombox stereo · 80s</string>
+    <string name="skin_desc_analogwood">70s stereo receiver · 1974</string>
+    <string name="skin_desc_dailyspin">Vintage broadsheet newspaper · 1950s print</string>
+
+    <!-- Custom color -->
+    <string name="color_title">Custom color</string>
+    <string name="color_hue">Hue</string>
+    <string name="color_saturation">Saturation</string>
+    <string name="color_brightness">Brightness</string>
+    <string name="cancel">Cancel</string>
+    <string name="color_apply">Use this color</string>
+
+    <!-- Sharing -->
+    <string name="share_text">Turn your phone into a retro music player: click wheels, cassettes, game-style handhelds and more, for whatever you\'re playing. Get RetroDeck: %1$s</string>
+    <string name="share_chooser">Share RetroDeck</string>
+
+    <!-- My music (songs on the phone) -->
+    <string name="library_title">Your music</string>
+    <string name="library_subtitle">Songs on this phone, played right here in RetroDeck.</string>
+    <string name="library_loading">Looking for songs…</string>
+    <string name="library_empty">No songs on this phone yet. Music files you download or copy onto it show up here automatically.</string>
+    <string name="library_shuffle_all">Shuffle all</string>
+    <string name="library_no_match">No songs match \"%1$s\".</string>
+    <string name="library_access_off">Access to your music is off. Turn on Music and audio in RetroDeck\'s settings to play your songs here.</string>
+    <string name="library_access_ask">RetroDeck can play the songs stored on this phone, on any skin. It only reads your music files.</string>
+    <string name="library_open_settings">Open settings</string>
+    <string name="library_allow">Allow access to your music</string>
+    <string name="library_search">Search songs, artists, albums</string>
+    <plurals name="library_count">
+        <item quantity="one">%d song</item>
+        <item quantity="other">%d songs</item>
+    </plurals>
+    <string name="sort_title">Title</string>
+    <string name="sort_artist">Artist</string>
+    <string name="sort_album">Album</string>
+    <string name="sort_recent">Recently added</string>
+    <string name="sort_az">A–Z</string>
+    <string name="sort_za">Z–A</string>
+    <string name="sort_newest">newest</string>
+    <string name="sort_oldest">oldest</string>
+    <string name="unknown_artist">Unknown artist</string>
+    <string name="untitled">Untitled</string>
 </resources>
