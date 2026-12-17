@@ -33,6 +33,8 @@ interface PlayerActions {
     fun nextVariant()
     /** Flip between the device-styled cover and the original image. */
     fun toggleRawArt()
+    /** Open the songs on the phone (for devices without a screen to browse on). */
+    fun openLibrary()
 }
 
 @Immutable
@@ -61,6 +63,10 @@ class SkinEnv(
     val onMenuAnchor: (CoachTarget) -> Unit = {},
     /** Skins report where their tappable album art is (first-visit tips spotlight it). */
     val onArtAnchor: (CoachTarget?) -> Unit = {},
+    /** Skins report where their "your music" control is (a one-time pointer shows it). */
+    val onMusicAnchor: (CoachTarget) -> Unit = {},
+    /** The on-screen music menu, for devices with a screen. */
+    val browser: MusicBrowser? = null,
 )
 
 @Immutable

@@ -132,8 +132,18 @@ fun PlayerScreen(
     var libraryOpen by rememberSaveable { mutableStateOf(false) }
     var menuAnchor by remember(skinId) { mutableStateOf<CoachTarget?>(null) }
     var artAnchor by remember(skinId) { mutableStateOf<CoachTarget?>(null) }
+    var musicAnchor by remember(skinId) { mutableStateOf<CoachTarget?>(null) }
     val flags by SkinPrefs.flags.collectAsState()
     val skin = SkinCatalog.byId(skinId)
+    // The music menu shown on the device's own screen (MENU on the click wheel, the handhelds' MENU pill).
+    val browser = remember(context) { com.retrodeck.app.ui.skins.MusicBrowser(context) }
+    val askMusic = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+    ) { ok -> browser.permissionResult(ok) }
+    browser.onThemes = { pickerOpen = true }
+    browser.askPermission = { askMusic.launch(com.retrodeck.app.media.LocalLibrary.permission) }
+    LaunchedEffect(skinId) { browser.close() }
+    BackHandler(enabled = browser.isOpen && !pickerOpen && !libraryOpen) { browser.back() }
     val actions = remember(context) {
         object : PlayerActions {
             override fun playPause() = PlayerRepository.playPause(context)
@@ -148,6 +158,7 @@ fun PlayerScreen(
             override fun toggleShuffle() = PlayerRepository.toggleShuffle()
             override fun cycleRepeat() = PlayerRepository.cycleRepeat()
             override fun toggleRawArt() = SkinPrefs.toggleFlag("raw_" + SkinPrefs.skinId.value)
+            override fun openLibrary() { libraryOpen = true }
             override fun nextVariant() {
                 val s = SkinCatalog.byId(SkinPrefs.skinId.value)
                 val cur = SkinPrefs.variantOf(s.id)
@@ -168,6 +179,8 @@ fun PlayerScreen(
                     rawArt = "raw_${s.id}" in flags,
                     onMenuAnchor = { if (s.id == skinId && it != menuAnchor) menuAnchor = it },
                     onArtAnchor = { if (s.id == skinId && it != artAnchor) artAnchor = it },
+                    onMusicAnchor = { if (s.id == skinId && it != musicAnchor) musicAnchor = it },
+                    browser = browser,
                 ),
             )
         }
@@ -185,12 +198,23 @@ fun PlayerScreen(
             // Small one-at-a-time hints instead of the big tips card (TipsOverlay, switched off for now).
             val m = menuAnchor
             val a = artAnchor
+            val mu = musicAnchor
             if (m != null && a != null) {
-                val steps = listOf(
+                val steps = listOfNotNull(
+                    mu?.let { it to stringResource(R.string.hint_music) },
                     m to stringResource(R.string.hint_menu),
                     a to stringResource(R.string.hint_art),
                 )
-                CoachMarks(skin.id, steps) { SkinPrefs.setFlag("tips_v2_${skin.id}", true) }
+                CoachMarks(skin.id, steps) {
+                    SkinPrefs.setFlag("tips_v2_${skin.id}", true)
+                    SkinPrefs.setFlag("music_hint_${skin.id}", true)
+                }
+            }
+        }
+        // people who already saw the tips get a single pointer to the new music control
+        "music_hint_${skin.id}" !in flags && musicAnchor != null && !browser.isOpen -> {
+            CoachMarks("music_" + skin.id, listOf(musicAnchor!! to stringResource(R.string.hint_music))) {
+                SkinPrefs.setFlag("music_hint_${skin.id}", true)
             }
         }
     }
