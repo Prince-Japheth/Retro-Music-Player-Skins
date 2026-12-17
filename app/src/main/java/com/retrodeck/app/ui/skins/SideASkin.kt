@@ -743,8 +743,11 @@ private fun saXf(w: Float, h: Float): SaXf {
     val mBot = 0.04f
     val m = 0.05f
     val bw = min(h / (1f + mTop + mBot), w * 0.99f / (1f / ASPECT + 2 * m))
-    val tall = w * 0.99f - 2 * bw * m
-    return SaXf(SaGeo(bw, tall, compact = true), w / 2, bw * (mTop + 0.5f))
+    // stretch the body a little on wide widgets, but not into a long empty speaker grille
+    val tall = min(w * 0.99f - 2 * bw * m, bw / ASPECT * 1.12f)
+    // centred vertically when the widget is taller than the body (squarish cells)
+    val top = (h - bw * (1f + mTop + mBot)) / 2f
+    return SaXf(SaGeo(bw, tall, compact = true), w / 2, top + bw * (mTop + 0.5f))
 }
 
 private fun saWidgetGeo(w: Float, h: Float): WidgetGeometry {
