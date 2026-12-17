@@ -1,0 +1,50 @@
+A retro music player and music widget app that turns your phone into the classic gadgets you grew up with: a cassette tape player, a click-wheel MP3 player, a portable CD player, an 80s boombox and a vintage hi-fi radio. Every one comes with an aesthetic, animated home screen widget you can actually press.
+
+Play your own MP3s and local music files offline, or control the music app you already use. Tap play on the widget and the reels spin, the disc turns and the meters bounce to your song. No ads, and the whole app is only about 2 MB.
+
+RETRO MUSIC PLAYER SKINS
+Every player is drawn live in real time, with brushed metal, glass glare, dot-matrix LCDs and 7-segment displays:
+• ClickPod: click-wheel MP3 player. Drag your thumb around the wheel to scrub through a track.
+• Walk-Tape 84: portable cassette player with spinning tape reels, a rolling tape counter and latching keys.
+• Side A: stereo cassette deck with a see-through tape window and chunky transport keys.
+• Pocket Boy: 1989 handheld with a green dot-matrix screen and pixel-art album covers.
+• Pocket Color: color handheld with a D-pad and instant colorway switching.
+• Pocket Pet: keychain virtual pet that dances to your music and sleeps when you pause.
+• SpinDisc 99: portable CD player with a spinning disc, amber LCD and HOLD switch.
+• StreetBox 88: 80s boombox with a live spectrum analyzer and woofers that pump to the beat.
+• Analog Wood 74: 70s walnut hi-fi receiver with glowing VU meters and a radio tuning dial.
+• The Daily Spin: a vintage newspaper front page that prints synced song lyrics, with the line being sung highlighted.
+New retro skins are added regularly.
+
+ANIMATED MUSIC WIDGETS FOR YOUR HOME SCREEN
+• Every player has its own matching home screen widget.
+• Cassette reels spin, discs turn, the pet dances and the EQ bars bounce while music plays.
+• Real play, pause, next and previous buttons, so you control music without opening the app.
+• Widgets resize cleanly, from a square to a wide strip.
+• The Daily Spin widget shows the current lyric line as the song plays.
+
+SYNCED LYRICS
+• Lyrics are on by default and follow along with the song.
+• Read them full screen on the newspaper page or right on your home screen widget.
+
+YOUR COLORS, OR YOUR ALBUM'S
+• Curated vintage colorways for every player.
+• Album color mode matches the player and its widget to the current album cover.
+• A full color picker lets you build your own custom shell.
+
+WORKS WITH YOUR MUSIC
+• Offline music player for MP3 and other audio files saved on your phone, with sorting for your local library.
+• Also shows and controls what's playing in your streaming or podcast app.
+• Live audio visualizer: EQ bars, VU meters and woofers react to what's playing.
+• Tap the album art to switch between the retro screen style and the original cover.
+• Battery indicators show your phone's real battery level.
+
+BUILT FOR EVERY SCREEN
+• Portrait and landscape layouts, including wide handheld controls in landscape.
+• Foldable and flip phone support: half-fold for a tabletop player with the screen above the hinge.
+
+PERMISSIONS & PRIVACY
+• Notification access: used only to see what your music apps are playing and to send play, pause, skip and seek commands.
+• Audio visualizer permission: used only to animate the EQ bars and VU meters. No audio is ever recorded, stored or sent anywhere.
+
+Bring back the Y2K and 80s aesthetic: a retro cassette player, vintage MP3 player and music widget in one.
