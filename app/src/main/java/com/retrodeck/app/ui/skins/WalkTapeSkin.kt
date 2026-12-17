@@ -359,13 +359,32 @@ private fun ThumbWheel(modifier: Modifier, body: Color, onStep: (Int) -> Unit) {
 
 // ------------------------------------------------------------------ widget: mini cassette player
 
+/** Squarish cells stack the deck (cassette, counter, a row of keys); wider ones sit the keys beside the cassette. */
+private fun wtStacked(w: Float, h: Float) = w / h < 1.6f
+
 private fun wtWidgetGeo(w: Float, h: Float): WidgetGeometry {
+    if (wtStacked(w, h)) {
+        val m = min(w, h) * 0.07f
+        val kh = h * 0.2f
+        var tw = w - 2 * m
+        var th = tw / 1.58f
+        if (th > h * 0.5f) { th = h * 0.5f; tw = th * 1.58f }
+        val tl = (w - tw) / 2
+        val tape = Rect(tl, m + th * 0.07f, tl + tw, m + th * 0.07f + th)
+        val gap = m * 0.5f
+        val kw = (w - 2 * m - 2 * gap) / 3
+        val ky = h - m - kh
+        val keys = List(3) { i -> Rect(m + i * (kw + gap), ky, m + i * (kw + gap) + kw, ky + kh) }
+        return WidgetGeometry(tape, keys)
+    }
     val th = h * 0.62f
     val tw = min(th * 1.58f, w * 0.6f)
+    val kw = min(w - tw - h * 0.34f, h * 0.85f)
+    // keep the cassette + keys group centred on very wide cells instead of stretching the keys
+    val ox = maxOf(0f, (w - (h * 0.12f + tw + h * 0.12f + kw + h * 0.1f)) / 2)
     // cassette sits high so the counter + tape-progress strip fits under the door
-    val tape = Rect(h * 0.12f, h * 0.08f, h * 0.12f + tw, h * 0.08f + tw / 1.58f)
+    val tape = Rect(ox + h * 0.12f, h * 0.08f, ox + h * 0.12f + tw, h * 0.08f + tw / 1.58f)
     val kx = tape.right + h * 0.12f
-    val kw = w - kx - h * 0.1f
     val kh = (h * 0.78f) / 3.3f
     // the first key's top lines up with the top of the cassette door
     val doorTop = tape.top - tape.height * 0.07f
@@ -394,23 +413,33 @@ private fun DrawScope.drawWtWidget(f: WidgetFrame) {
         text(glyphs[i], k.center.x, k.center.y + k.height * 0.08f, k.height * 0.36f, Color(0xFF1C2230), Faces.sansBlack, Align.Center)
     }
     // counter + tape progress under the door
-    val pr = Rect(door.left, door.bottom + size.height * 0.05f, door.right, size.height - size.height * 0.05f)
+    val stacked = wtStacked(size.width, size.height)
+    val pr = if (stacked) Rect(door.left, door.bottom + size.height * 0.02f, door.right, kb.top - size.height * 0.02f)
+    else Rect(door.left, door.bottom + size.height * 0.05f, door.right, size.height - size.height * 0.05f)
     if (f.np.hasTrack && pr.height > 4f) {
         val pos = f.np.livePosition()
-        val ts = pr.height * 0.62f
+        // sized by the strip's width too, so the times never run into the progress groove
+        val ts = min(pr.height * 0.62f, pr.width * 0.085f)
+        val base = pr.center.y + ts * 0.36f
         val left = formatTime(pos)
         val right = formatTime(f.np.durationMs)
-        text(left, pr.left, pr.bottom - pr.height * 0.18f, ts, Chrome, Faces.mono)
-        text(right, pr.right, pr.bottom - pr.height * 0.18f, ts, Chrome, Faces.mono, Align.Right)
-        val bl = pr.left + com.retrodeck.app.ui.render.measureText("00:00", ts, Faces.mono) + pr.height * 0.4f
-        val br = pr.right - com.retrodeck.app.ui.render.measureText("00:00", ts, Faces.mono) - pr.height * 0.4f
-        val groove = rrect(Rect(bl, pr.center.y - pr.height * 0.18f, br, pr.center.y + pr.height * 0.18f), pr.height * 0.18f)
+        text(left, pr.left, base, ts, Chrome, Faces.mono)
+        text(right, pr.right, base, ts, Chrome, Faces.mono, Align.Right)
+        val gp = ts * 0.6f
+        val bl = pr.left + com.retrodeck.app.ui.render.measureText("00:00", ts, Faces.mono) + gp
+        val br = pr.right - com.retrodeck.app.ui.render.measureText("00:00", ts, Faces.mono) - gp
+        val gh = min(pr.height, ts)
+        if (br - bl > gh) {
+        val cy = pr.center.y
+        val groove = rrect(Rect(bl, cy - gh * 0.28f, br, cy + gh * 0.28f), gh * 0.28f)
         drawPath(groove, Color(0xFF0E0E10))
         innerShadow(groove, blur = 3f, dy = 2f)
         val fw = (br - bl) * f.np.progress()
-        if (fw > 1f) drawPath(rrect(Rect(bl, pr.center.y - pr.height * 0.14f, bl + fw, pr.center.y + pr.height * 0.14f), pr.height * 0.14f),
-            Brush.verticalGradient(listOf(Orange.lighten(0.3f), Orange, Orange.darken(0.3f)), pr.center.y - pr.height * 0.14f, pr.center.y + pr.height * 0.14f))
+        if (fw > 1f) drawPath(rrect(Rect(bl, cy - gh * 0.28f, bl + fw, cy + gh * 0.22f), gh * 0.22f),
+            Brush.verticalGradient(listOf(Orange.lighten(0.3f), Orange, Orange.darken(0.3f)), cy - gh * 0.22f, cy + gh * 0.22f))
+        }
     }
+    if (stacked) return
     // "playing" lamp
     val lamp = Offset(door.right + (kb.left - door.right) / 2, size.height * 0.5f)
     drawCircle(Color.Black.copy(alpha = 0.5f), size.height * 0.03f, lamp)
