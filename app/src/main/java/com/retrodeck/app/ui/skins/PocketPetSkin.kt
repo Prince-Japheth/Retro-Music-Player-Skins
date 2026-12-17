@@ -321,7 +321,19 @@ private fun rasterText(s: String, x0: Int, y0: Int, grid: Array<BooleanArray>) {
 
 // ------------------------------------------------------------------ widget: the egg on its side of the home screen
 
+/** Squarish cells put the three buttons in a row under the screen so nothing runs off the right edge. */
+private fun petStacked(w: Float, h: Float) = w / h < 1.5f
+
 private fun petWidgetGeo(w: Float, h: Float): WidgetGeometry {
+    if (petStacked(w, h)) {
+        val r = min(h * 0.085f, w * 0.075f)
+        val by = h * 0.76f
+        val lh = h * 0.5f
+        val lw = min(lh * GW / GH, w - h * 0.36f)
+        val lt = h * 0.12f + (lh - lw * GH / GW) / 2
+        val lcd = Rect((w - lw) / 2, lt, (w + lw) / 2, lt + lw * GH / GW)
+        return WidgetGeometry(lcd, List(3) { i -> Rect(Offset(w / 2 + (i - 1) * w * 0.22f, by), r) })
+    }
     val lh = h * 0.62f
     val lw = min(lh * GW / GH, w * 0.6f)
     val lcd = Rect(h * 0.16f, (h - lw * GH / GW) / 2, h * 0.16f + lw, (h + lw * GH / GW) / 2)
@@ -332,7 +344,8 @@ private fun petWidgetGeo(w: Float, h: Float): WidgetGeometry {
 
 private fun DrawScope.drawPetWidget(f: WidgetFrame) {
     val body = PetVariants.pick(f.variant, f.custom)
-    val shell = rrect(Rect(Offset.Zero, size), size.height * 0.45f)
+    val stacked = petStacked(size.width, size.height)
+    val shell = rrect(Rect(Offset.Zero, size), if (stacked) size.minDimension * 0.3f else size.height * 0.45f)
     plastic(shell, body, light = 0.2f, grain = 0.35f)
     clipPath(shell) { drawGlitter(Rect(Offset.Zero, size), body, 260, 8) }
     bevel(shell, 4f, 0.5f, 0.4f)
@@ -343,6 +356,8 @@ private fun DrawScope.drawPetWidget(f: WidgetFrame) {
     translate(l.left, l.top) { drawIntoLcd(l.size) { drawPetLcd(f.np, f.np.livePosition(), f.clock(), f.timeMs, if (f.rawArt) f.np.art?.asImageBitmap() else null) } }
     f.geo.buttons.forEachIndexed { i, b ->
         domeButton(b.center, b.width / 2 / 1.16f, Color(0xFFFFD447), false, gloss = 0.6f)
-        text(listOf("◀", "▶❚❚", "▶")[i], b.right + size.height * 0.02f, b.center.y + size.height * 0.025f, size.height * 0.07f, body.darken(0.55f), Faces.sansBold)
+        val glyph = listOf("◀", "▶❚❚", "▶")[i]
+        if (stacked) text(glyph, b.center.x, b.bottom + size.height * 0.075f, size.height * 0.06f, body.darken(0.55f), Faces.sansBold, Align.Center)
+        else text(glyph, b.right + size.height * 0.02f, b.center.y + size.height * 0.025f, size.height * 0.07f, body.darken(0.55f), Faces.sansBold)
     }
 }
