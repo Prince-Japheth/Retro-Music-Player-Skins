@@ -98,3 +98,23 @@ img { display: block; }
 .led { display: inline-flex; align-items: center; gap: 10px; font: 700 20px/1 'Space Mono'; letter-spacing: .14em; text-transform: uppercase; }
 .led::before { content: ""; width: 14px; height: 14px; border-radius: 50%; background: #ff3b30; box-shadow: 0 0 0 4px rgba(255,59,48,.22), 0 0 16px #ff3b30; }
 .mono { font-family: 'Space Mono', monospace; }
+
+/* ---------- 3D hardware (hw.js) ---------- */
+.stage { position: absolute; inset: 0; perspective: 2400px; perspective-origin: 50% 45%; transform-style: preserve-3d; }
+.obj { position: absolute; transform-style: preserve-3d; }
+.obj .ly, .obj .pl { position: absolute; inset: 0; width: 100%; height: 100%; backface-visibility: visible; }
+.obj .face { position: absolute; inset: 0; transform: translateZ(0.5px); }
+.obj .face > img { width: 100%; height: 100%; }
+.obj .gloss { position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(125deg, rgba(255,255,255,.28) 0%, rgba(255,255,255,.06) 30%, rgba(255,255,255,0) 50%, rgba(0,0,0,.08) 100%); }
+.obj .shade { position: absolute; left: 0; top: 0; border-radius: 10%; background: rgba(12, 6, 24, .32); box-shadow: 0 0 60px 30px rgba(12, 6, 24, .32); }
+.obj .pbtn { position: absolute; border-radius: 3px; background: linear-gradient(180deg, #8a8a94, #44444c); transform-origin: left center; }
+.phone-face { background: #0b0b0e; padding: calc(var(--w) * .024);
+  box-shadow: inset 0 0 0 2px #5a5a64, inset 0 0 0 5px #0b0b0e, inset 0 0 0 6px #2a2a31; }
+.phone-face .scr { position: relative; width: 100%; height: 100%; border-radius: calc(var(--w) * .108); overflow: hidden; background: #000; }
+.phone-face .scr::after { content: ""; position: absolute; top: calc(var(--w) * .03); left: 50%; width: calc(var(--w) * .045); aspect-ratio: 1;
+  transform: translateX(-50%); border-radius: 50%; background: radial-gradient(circle at 35% 35%, #2c3550, #050507 60%); z-index: 9; }
+.phone-face .glare { position: absolute; inset: 0; pointer-events: none; z-index: 8;
+  background: linear-gradient(115deg, rgba(255,255,255,.2) 0%, rgba(255,255,255,0) 34%); }
+.hslot { position: absolute; left: 3.5%; right: 3.5%; aspect-ratio: 1620 / 900; border-radius: 6%; border: 3px dashed rgba(255,255,255,.35); background: rgba(255,255,255,.06); z-index: 3; }
+.obj .popshade { position: absolute; border-radius: 10%; background: rgba(5, 0, 15, .45); box-shadow: 0 0 40px 20px rgba(5, 0, 15, .45); }
