@@ -94,6 +94,7 @@ val DailySpinSkin = Skin(
     widget = { f -> drawDsWidget(f) },
     tipLook = TipLooks.DailySpin,
     tips = listOf(
+        "Tap the masthead to pick songs from your phone.",
         "Every song gets its own (ridiculous) front page.",
         "PREVIOUS / NEXT EDITION skip songs; STOP THE PRESSES plays and pauses.",
         "LYRICS prints the song's lyrics on the page instead; the line being sung gets highlighted when timing is available.",
@@ -132,6 +133,8 @@ private fun DailySpinDevice(env: SkinEnv) {
         // lyrics live on their own layer so only they redraw as the song moves
         if (printLyrics && np.hasTrack) Canvas(Modifier.at(Rect(0f, 0f, w, h))) { drawLyrics(geo, lyrics, np, pos, L.u, if (lyricsLoading) time.value else 0L) }
         ArtTapZone(env, SpotShape.RoundRect(0.02f)) { geo.photo }
+        // the masthead opens the record library
+        LibraryTapZone(env, Rect(L.page.left, L.page.top, L.page.right, L.page.top + L.u * (if (L.landscape) 0.13f else 0.15f)))
         Canvas(Modifier.at(L.progress)) { drawReadingTime(np, pos) }
         val labels = listOf("PREVIOUS\nEDITION", if (np.isPlaying) "STOP THE\nPRESSES!" else "START THE\nPRESSES!", "NEXT\nEDITION")
         val acts = listOf<() -> Unit>({ env.actions.previous() }, { env.actions.playPause() }, { env.actions.next() })

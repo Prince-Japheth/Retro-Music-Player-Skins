@@ -121,6 +121,7 @@ val StreetBoxSkin = Skin(
     ),
     tipLook = TipLooks.StreetBox,
     tips = listOf(
+        "Tap the glowing display to pick songs from your phone.",
         "Top keys: REW, PLAY, F.FWD, STOP and volume.",
         "SHUFFLE and REPEAT light up when on; SKINS opens the theme menu.",
         "The woofers and the spectrum analyzer react to the actual music.",
@@ -149,6 +150,7 @@ private fun StreetBoxDevice(env: SkinEnv) {
         val k = listOf("◀◀" to "REW", "▶" to "PLAY", "▶▶" to "F.FWD", "■" to "STOP", "–" to "VOL", "+" to "VOL")
         val acts = listOf<() -> Unit>({ env.actions.previous() }, { env.actions.playPause() }, { env.actions.next() }, { env.actions.stop() }, { env.actions.volumeDown() }, { env.actions.volumeUp() })
         ArtTapZone(env, SpotShape.RoundRect(0.08f)) { cassetteArtRect(L.tape) }
+        LibraryTapZone(env, L.display)
         val mk = L.modeKeys
         val keyFace = Color(0xFF2E3036)
         RubberKey({ env.actions.toggleShuffle() }, Modifier.at(mk[0]), keyFace, "SHUFFLE", ChromeHi, lit = np.shuffle,

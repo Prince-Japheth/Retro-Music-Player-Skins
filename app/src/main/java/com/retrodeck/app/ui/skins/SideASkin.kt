@@ -184,6 +184,7 @@ val SideASkin = Skin(
     widgetLayout = { w, h -> saWidgetGeo(w, h) },
     widget = { f -> drawSaWidget(f) },
     tips = listOf(
+        "Tap the cassette window to pick songs from your phone.",
         "The six keys: ◀◀ previous, ▶ play / pause, ▶▶ next, ■ stop, then SHUFFLE and REPEAT.",
         "The orange bar on top also plays / pauses. Roll the VOLUME wheel on the right edge.",
         "The knurled MODE cap at the top left opens the theme menu.",
@@ -246,6 +247,8 @@ private fun SideADevice(env: SkinEnv) {
                         drawSaGlass(G, look)
                     }
                 }
+                // the cassette window opens your music; the printed cover on it flips the art (below, on top)
+                LibraryTapZone(env, G.window, onScreen = toScreen(G.window))
                 // tap the printed cover to flip between label print and the original image
                 val view = LocalView.current
                 Box(Modifier.at(G.art).pointerInput(env.actions) {

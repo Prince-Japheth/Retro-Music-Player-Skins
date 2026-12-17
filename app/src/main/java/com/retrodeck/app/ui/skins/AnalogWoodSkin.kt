@@ -119,6 +119,7 @@ val AnalogWoodSkin = Skin(
     widget = { f -> drawAwWidget(f) },
     tipLook = TipLooks.AnalogWood,
     tips = listOf(
+        "Tap the tuning dial to pick songs from your phone.",
         "Toggles: ◀◀ PLAY ▶▶ skip and play; SHUFFLE and REPEAT light lamps in the dial; SKINS opens themes.",
         "Turn VOLUME for volume. Turn TUNING to scrub through the song; the dial needle shows where you are.",
         "The VU meters swing with the actual music.",
@@ -141,6 +142,8 @@ private fun AnalogWoodDevice(env: SkinEnv) {
             val side = L.dial.height * 0.9f
             Rect(Offset(L.dial.left + L.dial.width * 0.6f, L.dial.center.y), side / 2f)
         }
+        // the tuning scale picks your music; the cover at its right end still flips the art
+        LibraryTapZone(env, L.dial, art = { val side = L.dial.height * 0.9f; Rect(Offset(L.dial.left + L.dial.width * 0.6f, L.dial.center.y), side / 2f) })
         L.meters.forEachIndexed { i, r -> Canvas(Modifier.at(r)) { drawVu(if (i == 0) "LEFT" else "RIGHT", clock, i * 3) } }
         KnobControl(Modifier.at(L.volume), 28f, fin.plate.lighten(0.3f)) { d -> if (d > 0) env.actions.volumeUp() else env.actions.volumeDown() }
         KnobControl(Modifier.at(L.tuning), 14f, fin.plate.lighten(0.3f)) { d -> env.actions.seekBy(d * 5_000L) }

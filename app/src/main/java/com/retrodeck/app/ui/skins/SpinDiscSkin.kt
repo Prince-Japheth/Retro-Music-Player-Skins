@@ -102,6 +102,7 @@ val SpinDiscSkin = Skin(
     widget = { f -> drawSdWidget(f) },
     tipLook = TipLooks.SpinDisc,
     tips = listOf(
+        "Tap the little screen to pick songs from your phone.",
         "SKIP, STOP and the blue PLAY/PAUSE key work like the real thing. Flip HOLD to lock the keys.",
         "PLAY MODE toggles shuffle; REPEAT cycles repeat. The LCD shows SHUF / RPT.",
         "The disc spins up and coasts to a stop on pause. The LCD shows your phone's battery.",
@@ -128,6 +129,7 @@ private fun SpinDiscDevice(env: SkinEnv) {
         ArtTapZone(env, SpotShape.Oval) { L.window }
         MenuAnchor(env, L.latch, SpotShape.RoundRect(0.25f))
         Canvas(Modifier.at(L.lcd)) { drawSdLcd(np, pos, hold, battery.value, time.value) }
+        LibraryTapZone(env, L.lcd)
         val glyphs = listOf("⏮", "■", if (np.isPlaying) "❚❚" else "▶", "⏭")
         val acts = listOf<() -> Unit>({ env.actions.previous() }, { env.actions.stop() }, { env.actions.playPause() }, { env.actions.next() })
         L.keys.forEachIndexed { i, r ->

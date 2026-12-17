@@ -118,6 +118,7 @@ val WalkTapeSkin = Skin(
     widget = { f -> drawWtWidget(f) },
     tipLook = TipLooks.WalkTape,
     tips = listOf(
+        "Tap the tape counter to pick songs from your phone.",
         "REW / FF skip songs. PLAY stays pressed while playing; STOP pauses.",
         "Slide SHUFFLE and REPEAT to change play mode. Roll the VOL wheel for volume.",
         "OPEN · SKINS opens the theme menu.",
@@ -143,6 +144,7 @@ private fun WalkTapeDevice(env: SkinEnv) {
         Canvas(Modifier.at(L.counter)) { drawCounter((pos / 1000) % 1000, (pos % 1000) / 1000f) }
         val labels = listOf("◀◀" to "REW", "▶" to "PLAY", "▶▶" to "FF", "■" to "STOP")
         ArtTapZone(env, SpotShape.RoundRect(0.08f)) { cassetteArtRect(L.tape) }
+        LibraryTapZone(env, L.counter)
         KeyControl({ env.actions.previous() }, Modifier.at(L.keys[0]), Chrome, labels[0].first, caption = labels[0].second)
         KeyControl({ env.actions.playPause() }, Modifier.at(L.keys[1]), Orange, labels[1].first, latched = np.isPlaying, caption = labels[1].second)
         KeyControl({ env.actions.next() }, Modifier.at(L.keys[2]), Chrome, labels[2].first, caption = labels[2].second)
