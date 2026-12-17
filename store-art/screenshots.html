@@ -48,31 +48,31 @@
 
   <svg id="ribbon" width="8640" height="1920" viewBox="0 0 8640 1920"></svg>
 
-  <!-- 01 HERO: the widget lifts off the home screen -->
+  <!-- 01 HERO -->
   <section class="fr" style="left:0">
     <div class="top">
       <div class="tag"><b>01</b>Home-screen widgets</div>
       <div class="h">Retro players<br>for your <span class="hl"><i>home screen.</i></span></div>
       <div class="sub" style="max-width:620px">Nine classic devices. Forty colorways. Press play without opening a thing.</div>
     </div>
-    <div class="stage" style="perspective-origin:50% 60%">
-      <div data-build='{"home":null,"wy":25,"w":600,"x":250,"y":800,"tilt":"rotateX(24deg) rotateY(-20deg) rotateZ(-12deg)","pop":{"id":"sidea_0","z":170},"sx":60,"sy":90}'></div>
-      <div data-build='{"gadget":"pocketpet_0","w":420,"x":-40,"y":1560,"tilt":"rotateX(-16deg) rotateY(28deg) rotateZ(-10deg) translateZ(260px)"}'></div>
-      <div data-build='{"gadget":"console_0","w":400,"x":700,"y":1400,"tilt":"rotateX(20deg) rotateY(-30deg) rotateZ(9deg) translateZ(320px)"}'></div>
+    <div class="stage" style="perspective:2200px;perspective-origin:50% 60%">
+      <div data-build='{"home":"sidea_0","wy":25,"w":640,"x":230,"y":760,"tilt":"rotateX(16deg) rotateY(-24deg) rotateZ(-9deg)","sx":60,"sy":90}'></div>
     </div>
+    <div data-build='{"card":"console_0","w":430,"x":-70,"y":1600,"rot":-9}'></div>
+    <div data-build='{"card":"pocketpet_0","w":380,"x":740,"y":1480,"rot":8}'></div>
     <div class="badge" style="left:800px;top:600px;transform:rotate(12deg)" data-ringtext="WIDGET INCLUDED · WIDGET INCLUDED · ">
       <div>9<br>widgets<small>INSIDE</small></div>
     </div>
   </section>
 
-  <!-- 02 COLLECTION: gadgets laid out on a table -->
+  <!-- 02 COLLECTION: a lineup of phones, one per device -->
   <section class="fr dark" style="left:1080px">
     <div class="top">
       <div class="tag"><b>02</b>The collection</div>
       <div class="h">Nine widgets.<br><i>Every one</i> plays.</div>
     </div>
-    <div class="stage" style="perspective:2600px;perspective-origin:50% 30%">
-      <div class="obj" id="table" style="left:-60px;top:640px;width:1200px;height:1500px;transform:rotateX(50deg) rotateZ(-30deg) translate(-40px,-120px)"></div>
+    <div class="stage" style="perspective:2600px;perspective-origin:50% 40%">
+      <div class="obj" id="lineup" style="left:0;top:0;width:1080px;height:1920px"></div>
     </div>
   </section>
 
@@ -83,23 +83,21 @@
       <div class="h">Skip, pause, play.<br><i>No app to open.</i></div>
       <div class="sub">Every widget has real buttons that control whatever's playing.</div>
     </div>
-    <div class="stage" style="perspective-origin:50% 50%">
-      <div id="ctl"></div>
-    </div>
-    <div class="chips" style="top:1720px">
+    <div class="stage" style="perspective:2400px;perspective-origin:50% 50%"><div id="ctl"></div></div>
+    <div class="chips" style="top:1800px">
       <span class="chip"><span class="dot" style="--c:var(--mint)"></span>Works with any music app</span>
       <span class="chip"><span class="dot" style="--c:var(--tomato)"></span>Live progress</span>
     </div>
   </section>
 
-  <!-- 04 COLORS: exploded stack of colorways -->
+  <!-- 04 COLORS: a row of phones, one per colorway -->
   <section class="fr dark" style="left:3240px">
     <div class="top">
       <div class="tag"><b>04</b>Colorways</div>
       <div class="h">Your colors.<br><i>Or your album's.</i></div>
     </div>
-    <div class="stage" style="perspective:2200px;perspective-origin:50% 20%">
-      <div class="obj" id="stack" style="left:150px;top:860px;width:780px;height:434px;transform:rotateX(55deg) rotateZ(-24deg)"></div>
+    <div class="stage" style="perspective:2000px;perspective-origin:30% 45%">
+      <div class="obj" id="row" style="left:0;top:0;width:1080px;height:1920px"></div>
     </div>
     <div style="position:absolute;left:80px;right:60px;top:1690px;display:flex;gap:16px;align-items:center;z-index:6">
       <div class="swatch" style="background:#6b3fd4"></div>
@@ -121,14 +119,13 @@
       <div class="h">Reels spin.<br>Pets dance.<br><i>Meters bounce.</i></div>
       <div class="led" style="margin-top:36px">Moves to your actual music</div>
     </div>
-    <div class="stage" style="perspective-origin:50% 55%">
-      <div data-build='{"gadget":"sidea_0","w":820,"x":90,"y":700,"tilt":"rotateX(18deg) rotateY(-22deg) rotateZ(-6deg)"}'></div>
-      <div data-build='{"gadget":"pocketpet_1","w":580,"x":480,"y":1150,"tilt":"rotateX(-10deg) rotateY(-26deg) rotateZ(7deg) translateZ(140px)"}'></div>
-      <div data-build='{"gadget":"pocketboy_0","w":560,"x":-10,"y":1470,"tilt":"rotateX(16deg) rotateY(26deg) rotateZ(-5deg) translateZ(240px)"}'></div>
+    <div class="stage" style="perspective:2200px;perspective-origin:40% 55%">
+      <div data-build='{"home":"pocketpet_1","wy":26,"w":520,"x":500,"y":760,"tilt":"rotateX(10deg) rotateY(-28deg) rotateZ(6deg) translateZ(-60px)","sx":-30}'></div>
+      <div data-build='{"home":"walktape_1","wy":26,"w":580,"x":30,"y":830,"tilt":"rotateX(14deg) rotateY(26deg) rotateZ(-6deg) translateZ(80px)","sx":50}'></div>
     </div>
-    <div class="note" style="left:930px;top:700px;transform:rotate(14deg)">♪</div>
-    <div class="note" style="left:200px;top:1290px;transform:rotate(-12deg);font-size:80px">♫</div>
-    <div class="note" style="left:960px;top:1820px;transform:rotate(8deg)">♪</div>
+    <div class="note" style="left:960px;top:700px;transform:rotate(14deg)">♪</div>
+    <div class="note" style="left:440px;top:740px;transform:rotate(-12deg);font-size:80px">♫</div>
+    <div class="note" style="left:960px;top:1800px;transform:rotate(8deg)">♪</div>
   </section>
 
   <!-- 06 FULL SCREEN -->
@@ -158,8 +155,8 @@
     </div>
     <div class="stage" style="perspective-origin:30% 55%">
       <div data-build='{"screen":"dailyspin","w":540,"x":50,"y":880,"tilt":"rotateX(10deg) rotateY(24deg) rotateZ(-4deg)"}'></div>
-      <div data-build='{"gadget":"dailyspin_0","w":620,"x":440,"y":1490,"tilt":"rotateX(22deg) rotateY(-24deg) rotateZ(5deg) translateZ(200px)"}'></div>
-    </div>
+      </div>
+    <div data-build='{"card":"dailyspin_0","w":620,"x":440,"y":1500,"rot":5}'></div>
     <div style="position:absolute;left:670px;top:930px;width:350px;font-family:'Playfair Display',serif;z-index:6">
       <div style="font:900 44px/1 'Playfair Display'">Synced lyrics</div>
       <div style="font:italic 700 26px/1.3 'Playfair Display';margin-top:12px;opacity:.75">The line being sung, highlighted as it plays.</div>
@@ -202,39 +199,43 @@ if (only) {
   });
 }
 const has = id => document.getElementById(id);
-// 02: the collection, lying on a table (labels printed on the table under each gadget).
-const items = [
-  ['console_0','Pocket Color'],['walktape_0','Walk-Tape 84'],['clickpod_0','ClickPod'],
-  ['streetbox_2','StreetBox 88'],['pocketpet_0','Pocket Pet'],['sidea_0','Side A 82'],
-  ['spindisc_2','SpinDisc 99'],['analogwood_0','Analog Wood 74'],['pocketboy_0','Pocket Boy'],
-  ['dailyspin_1','The Daily Spin'],['console_3','Pocket Color · Kiwi'],['walktape_1','Walk-Tape · Crimson'],
-];
-if (has('table')) has('table').innerHTML = items.map(([id, n], i) => {
-  const c = i % 3, r = Math.floor(i / 3), w = 380, x = c * 420 + (r % 2) * 60, y = r * 300;
-  return gadget(id, { w, x, y, depth: 26, tilt: `translateZ(26px)`, sx: 10, sy: 26 }) +
-    `<div class="tlabel" style="left:${x + 6}px;top:${y + w * W_AR + 22}px">${n}</div>`;
-}).join('');
+// 02: a 3x3 lineup of phones, each with a different device on its home screen.
+if (has('lineup')) {
+  const ids = ['console_0','walktape_0','clickpod_1','streetbox_2','pocketpet_0','sidea_0','spindisc_2','analogwood_0','pocketboy_0'];
+  has('lineup').innerHTML = ids.map((id, i) => {
+    const c = i % 3, r = Math.floor(i / 3), w = 300;
+    return phone3d(homeScreen(id, 50, w, false), { w, wy: 50, x: 40 + c * 340, y: 470 + r * 440 + (c === 1 ? 60 : 0),
+      tilt: `rotateX(18deg) rotateY(-22deg) rotateZ(-6deg) translateZ(${r * 60}px)`, sx: 26, sy: 40, depth: 20 });
+  }).join('');
+}
 
-// 04: every Pocket Color colorway, floating in an exploded stack.
-if (has('stack')) has('stack').innerHTML = [6,5,4,3,2,1,0].map((v, i) =>
-  gadget(`console_${v}`, { w: 780, x: i * 6, y: -i * 4, depth: 30, tilt: `translateZ(${i * 95}px)`, shadow: i === 0, sx: 20, sy: 40 })).join('');
+// 04: dominoes: one phone per Pocket Color colorway, front-most is Grape.
+if (has('row')) {
+  has('row').innerHTML = [6,5,4,3,2,1,0].map((v, i) =>
+    phone3d(homeScreen(`console_${v}`, 30, 380), { w: 380, x: 600 - i * 82, y: 500 + i * 38, depth: 26, sx: 30, sy: 50,
+      tilt: `rotateY(${-26 + i * 2}deg) rotateX(6deg) translateZ(${i * 34}px)` })).join('');
+}
 
-// 03: StreetBox with rings and labels drawn on the real button positions (from assets/widgets/geometry.json).
+// 03: home screen with the StreetBox widget, rings and labels on its real buttons.
 has('ctl') && (() => {
   const btns = [[0.31777778,0.62,0.43761313,0.9],[0.44008228,0.62,0.5599176,0.9],[0.5623868,0.62,0.6822222,0.9]];
-  const W = 960, H = W * W_AR;
-  let face = '';
-  ['PREV', 'PLAY', 'NEXT'].forEach((lab, i) => {
-    const [l, t, r, b] = btns[i];
-    const cx = (l + r) / 2 * W, cy = (t + b) / 2 * H, bw = (r - l) * W, bh = (b - t) * H, gap = i === 1 ? bh * .72 + 8 : bh * .5 + 14;
-    if (i === 1) {
-      face += `<div class="ring" style="left:${cx - bw * .72}px;top:${cy - bh * .72}px;width:${bw * 1.44}px;height:${bh * 1.44}px"></div>`;
-      [1.9, 2.5].forEach((s, k) => face += `<div class="ripple" style="left:${cx - bw * s / 2}px;top:${cy - bw * s / 2}px;width:${bw * s}px;height:${bw * s}px;opacity:${.55 - k * .25}"></div>`);
-    }
-    face += `<div class="callout" style="left:${cx}px;top:${H + 110}px">${lab}</div>`;
-    face += `<svg style="position:absolute;left:${cx - 20}px;top:${cy + gap}px;overflow:visible" width="40" height="${H + 96 - cy - gap}"><path d="M20 ${H + 90 - cy - gap} L20 6 M8 20 L20 6 L32 20" fill="none" stroke="#16131D" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-  });
-  document.getElementById('ctl').outerHTML = gadget('streetbox_0', { w: W, x: 60, y: 720, tilt: 'rotateX(24deg) rotateY(-14deg) rotateZ(-5deg) translateZ(60px)', face, sy: 80 });
+  const face = R => {
+    let html = '';
+    ['PREV', 'PLAY', 'NEXT'].forEach((lab, i) => {
+      const [l, t, r, b] = btns[i];
+      const cx = R.x + (l + r) / 2 * R.w, cy = R.y + (t + b) / 2 * R.h, bw = (r - l) * R.w, bh = (b - t) * R.h;
+      if (i === 1) {
+        html += `<div class="ring" style="left:${cx - bw * .8}px;top:${cy - bh * .8}px;width:${bw * 1.6}px;height:${bh * 1.6}px"></div>`;
+        [2.2, 3].forEach((s, k) => html += `<div class="ripple" style="left:${cx - bw * s / 2}px;top:${cy - bw * s / 2}px;width:${bw * s}px;height:${bw * s}px;opacity:${.6 - k * .25}"></div>`);
+      }
+      const ly = R.y + R.h + 80 + (i === 1 ? 70 : 0);
+      html += `<div class="callout" style="left:${cx}px;top:${ly}px">${lab}</div>`;
+      html += `<svg style="position:absolute;left:${cx - 20}px;top:${cy + bh * .55}px;overflow:visible" width="40" height="${ly - cy - bh * .55}"><path d="M20 ${ly - cy - bh * .55 - 6} L20 6 M8 20 L20 6 L32 20" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    });
+    return html;
+  };
+  has('ctl').outerHTML = phone3d(homeScreen('streetbox_0', 22, 700), { w: 680, x: 200, y: 620, wy: 22, face,
+    tilt: 'rotateX(22deg) rotateY(-16deg) rotateZ(-6deg)', sx: 60, sy: 90 });
 })();
 
 build();

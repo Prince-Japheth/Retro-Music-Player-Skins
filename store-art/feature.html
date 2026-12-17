@@ -19,6 +19,7 @@
   .halftone { position: absolute; left: 330px; bottom: -80px; width: 300px; height: 300px; border-radius: 50%; background-image: radial-gradient(rgba(242,232,213,.14) 28%, transparent 30%); background-size: 14px 14px; z-index: 0; }
   .fg .obj .shade { box-shadow: 0 0 26px 12px rgba(0,0,0,.4); background: rgba(0,0,0,.4); }
   svg { position: absolute; inset: 0; z-index: 1; }
+  .fg .wcard { filter: drop-shadow(0 16px 20px rgba(0,0,0,.5)) drop-shadow(0 4px 6px rgba(0,0,0,.3)); }
 </style>
 </head>
 <body>
@@ -35,12 +36,12 @@
     <div class="title">Retro Music<br>Player <i>&amp; Widget</i></div>
     <div class="line">Nine retro players for your home screen.</div>
   </div>
-  <div class="stage" style="perspective:1400px;perspective-origin:70% 40%;z-index:2">
-    <div data-build='{"gadget":"console_0","w":270,"x":560,"y":50,"tilt":"rotateX(20deg) rotateY(-26deg) rotateZ(-8deg)","sx":14,"sy":30}'></div>
-    <div data-build='{"gadget":"pocketpet_0","w":260,"x":790,"y":70,"tilt":"rotateX(16deg) rotateY(24deg) rotateZ(7deg)","sx":14,"sy":30}'></div>
-    <div data-build='{"gadget":"walktape_0","w":300,"x":600,"y":235,"tilt":"rotateX(24deg) rotateY(-14deg) rotateZ(3deg) translateZ(90px)","sx":14,"sy":30}'></div>
-    <div data-build='{"gadget":"streetbox_2","w":250,"x":830,"y":300,"tilt":"rotateX(-12deg) rotateY(-28deg) rotateZ(-6deg) translateZ(60px)","sx":14,"sy":30}'></div>
+  <div class="stage" style="perspective:1500px;perspective-origin:75% 30%;z-index:2">
+    <div data-build='{"home":"walktape_0","wy":26,"w":250,"x":640,"y":40,"tilt":"rotateX(20deg) rotateY(-24deg) rotateZ(-10deg)","sx":20,"sy":30,"depth":18}'></div>
   </div>
+  <div data-build='{"card":"console_0","w":250,"x":470,"y":300,"rot":-8}'></div>
+  <div data-build='{"card":"pocketpet_0","w":230,"x":820,"y":60,"rot":9}'></div>
+  <div data-build='{"card":"streetbox_2","w":240,"x":810,"y":330,"rot":-5}'></div>
 </div>
 <script src="hw.js"></script><script>build()</script>
 </body>
