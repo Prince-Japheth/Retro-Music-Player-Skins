@@ -199,7 +199,7 @@ if (has('lineup')) {
   const ids = ['console_0','sidea_0','pocketboy_0','dailyspin_0','walktape_0','analogwood_0'];
   has('lineup').innerHTML = ids.map((id, i) => {
     const c = i % 3, r = Math.floor(i / 3), w = 320;
-    return phone3d(homeScreen(id, 44, w, false), { w, wy: 44, x: 20 + c * 350, y: 560 + r * 560 + (c === 1 ? 60 : 0),
+    return phone3d(homeScreen(id, 33, w), { w, wy: 33, x: 25 + c * 350, y: 490 + r * 640 + (c === 1 ? 50 : 0),
       tilt: `rotateX(18deg) rotateY(-22deg) rotateZ(-6deg) translateZ(${r * 60}px)`, sx: 26, sy: 40, depth: 20 });
   }).join('');
 }
