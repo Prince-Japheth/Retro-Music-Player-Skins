@@ -17,7 +17,7 @@
     background: linear-gradient(180deg, #ffd66b 0%, #ff8a4c 50%, #f0457c 100%); opacity: .95;
     -webkit-mask: linear-gradient(180deg, #000 0 50%, transparent 50% 54%, #000 54% 62%, transparent 62% 67%, #000 67% 75%, transparent 75% 81%, #000 81% 88%, transparent 88% 100%); }
   .halftone { position: absolute; left: 330px; bottom: -80px; width: 300px; height: 300px; border-radius: 50%; background-image: radial-gradient(rgba(242,232,213,.14) 28%, transparent 30%); background-size: 14px 14px; z-index: 0; }
-  .wcard { z-index: 2; filter: drop-shadow(0 18px 22px rgba(0,0,0,.5)) drop-shadow(0 4px 6px rgba(0,0,0,.3)); }
+  .fg .obj .shade { box-shadow: 0 0 26px 12px rgba(0,0,0,.4); background: rgba(0,0,0,.4); }
   svg { position: absolute; inset: 0; z-index: 1; }
 </style>
 </head>
@@ -35,10 +35,13 @@
     <div class="title">Retro Music<br>Player <i>&amp; Widget</i></div>
     <div class="line">Nine retro players for your home screen.</div>
   </div>
-  <div class="wcard" style="width:330px;left:470px;top:40px;transform:rotate(-8deg)"><img src="assets/widgets/widget_console_0.webp"></div>
-  <div class="wcard" style="width:330px;left:720px;top:70px;transform:rotate(7deg)"><img src="assets/widgets/widget_pocketpet_0.webp"></div>
-  <div class="wcard" style="width:360px;left:540px;top:215px;transform:rotate(3deg)"><img src="assets/widgets/widget_walktape_0.webp"></div>
-  <div class="wcard" style="width:300px;left:820px;top:290px;transform:rotate(-6deg)"><img src="assets/widgets/widget_streetbox_2.webp"></div>
+  <div class="stage" style="perspective:1400px;perspective-origin:70% 40%;z-index:2">
+    <div data-build='{"gadget":"console_0","w":270,"x":560,"y":50,"tilt":"rotateX(20deg) rotateY(-26deg) rotateZ(-8deg)","sx":14,"sy":30}'></div>
+    <div data-build='{"gadget":"pocketpet_0","w":260,"x":790,"y":70,"tilt":"rotateX(16deg) rotateY(24deg) rotateZ(7deg)","sx":14,"sy":30}'></div>
+    <div data-build='{"gadget":"walktape_0","w":300,"x":600,"y":235,"tilt":"rotateX(24deg) rotateY(-14deg) rotateZ(3deg) translateZ(90px)","sx":14,"sy":30}'></div>
+    <div data-build='{"gadget":"streetbox_2","w":250,"x":830,"y":300,"tilt":"rotateX(-12deg) rotateY(-28deg) rotateZ(-6deg) translateZ(60px)","sx":14,"sy":30}'></div>
+  </div>
 </div>
+<script src="hw.js"></script><script>build()</script>
 </body>
 </html>
