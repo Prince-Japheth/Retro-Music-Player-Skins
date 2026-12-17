@@ -104,7 +104,7 @@ val PocketPetSkin = Skin(
         "The three buttons are PREV, PLAY and NEXT.",
         "Tap the printed shuffle and repeat icons above the screen to change play mode.",
         "The pet dances to the real beat and naps when the music stops.",
-        "The gear icon opens themes. Tap the dotted poster to see the original cover.",
+        "The ♫ icon opens your music. The gear icon opens themes. Tap the dotted poster to see the original cover.",
     ),
     widgetAnim = WidgetAnim({ g, _, _ -> g.screen }, frames = 8, dt = 0.25f),
 )
@@ -132,7 +132,9 @@ private fun PocketPetDevice(env: SkinEnv) {
         Pressable({ env.actions.toggleShuffle() }, Modifier.at(L.iconHit(2))) { p -> if (p) drawCircle(Color.Black.copy(alpha = 0.08f)) }
         Pressable({ env.actions.cycleRepeat() }, Modifier.at(L.iconHit(3))) { p -> if (p) drawCircle(Color.Black.copy(alpha = 0.08f)) }
         Pressable({ env.actions.openMenu() }, Modifier.at(L.iconHit(7))) { p -> if (p) drawCircle(Color.Black.copy(alpha = 0.08f)) }
+        Pressable({ env.actions.openLibrary() }, Modifier.at(L.iconHit(5))) { p -> if (p) drawCircle(Color.Black.copy(alpha = 0.08f)) }
         MenuAnchor(env, L.iconHit(7), SpotShape.Oval)
+        androidx.compose.runtime.LaunchedEffect(L) { env.onMusicAnchor(CoachTarget(L.iconHit(5), SpotShape.Oval)) }
     }
 }
 
@@ -178,13 +180,14 @@ private fun DrawScope.drawPetShell(L: PetLayout, body: Color, np: NowPlaying) {
     shuffleIcon(L.icon(2), isz, if (np.shuffle) on else off)
     repeatIcon(L.icon(3), isz, if (np.repeat != com.retrodeck.app.media.Repeat.Off) on else off, np.repeat == com.retrodeck.app.media.Repeat.One)
     text("Zz", L.icon(4).x, L.icon(4).y + isz * 0.3f, isz * 0.8f, if (!playing) on else off, Faces.sansBlack, Align.Center)
-    text("♫", L.icon(5).x, L.icon(5).y + isz * 0.35f, isz, off, Faces.sansBold, Align.Center)
+    text("♫", L.icon(5).x, L.icon(5).y + isz * 0.35f, isz, on, Faces.sansBold, Align.Center)
     text("★", L.icon(6).x, L.icon(6).y + isz * 0.35f, isz, off, Faces.sansBold, Align.Center)
     gearIcon(L.icon(7), isz * 0.45f, on)
     val cap = u * 0.022f
     text("SHUFFLE", L.icon(2).x, L.icon(2).y - isz * 0.7f, cap, on, Faces.sansBold, Align.Center)
     text("REPEAT", L.icon(3).x, L.icon(3).y - isz * 0.7f, cap, on, Faces.sansBold, Align.Center)
     text("SKINS", L.icon(7).x, L.icon(7).y + isz * 1.05f, cap, on, Faces.sansBold, Align.Center)
+    text("MUSIC", L.icon(5).x, L.icon(5).y + isz * 1.05f, cap, on, Faces.sansBold, Align.Center)
     // LCD window
     recess(rrect(L.lcd.inflate(u * 0.03f), u * 0.04f), Color(0xFF3C3C46), u * 0.01f)
     // A B C molded letters
