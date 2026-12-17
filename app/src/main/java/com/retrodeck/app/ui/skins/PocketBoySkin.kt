@@ -11,6 +11,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
@@ -131,6 +132,7 @@ val PocketBoySkin = Skin(
     tips = listOf(
         "A plays / pauses. B toggles shuffle. START cycles repeat.",
         "D-pad: left / right skip songs, up / down change volume.",
+        "MENU opens your music on the screen: D-pad to scroll, A to play, B to go back. Themes are in there too.",
         "The EQ bars move with the actual music.",
         "Tap the cover on the screen to switch between 4-shade green and the original image.",
     ),
@@ -139,6 +141,21 @@ val PocketBoySkin = Skin(
         val art = f.np.art?.let { ArtCache.posterize(it, 48, intArrayOf(G0.toArgb(), G1.toArgb(), G2.toArgb(), G3.toArgb())).asImageBitmap() }
         drawHandheldWidget(f, body, BoyBezel, Maroon, Color(0xFF2A2A2E), Navy) { drawDmgLcd(f.np, f.np.livePosition(), art, f.clock(), f.timeMs, if (f.rawArt) f.np.art?.asImageBitmap() else null) }
     },
+)
+
+/** The music menu in four shades of green, in the LCD's dot font. */
+private val PbMenuStyle = BrowserStyle(
+    bg = SolidColor(G3),
+    ink = G0,
+    dim = G1,
+    selBg = SolidColor(G0),
+    selInk = G3,
+    selDim = G2,
+    headBg = SolidColor(G1),
+    headInk = G3,
+    rule = G0,
+    pixel = true,
+    rows = 8,
 )
 
 @Composable
@@ -159,19 +176,29 @@ private fun PocketBoyDevice(env: SkinEnv) {
             plastic(rrect(Rect(Offset.Zero, size), 0f), body, light = 0.12f, grain = 0.5f, gloss = 0.08f)
             drawBoyShell(L, body, dark, env.form is Form.Landscape, battery.value.percent <= 15)
         }
+        val b = env.browser
+        val browsing = b?.isOpen == true
         Canvas(Modifier.at(L.lcd)) {
-            clipRect { drawDmgLcd(np, pos, art, clock, time.value, if (env.rawArt) rawImg else null, rawMode = env.rawArt) }
+            clipRect {
+                if (browsing) drawBrowser(b!!, PbMenuStyle, np.isPlaying)
+                else drawDmgLcd(np, pos, art, clock, time.value, if (env.rawArt) rawImg else null, rawMode = env.rawArt)
+            }
             glassGlare(rrect(Rect(Offset.Zero, size), 2f), 0.6f)
         }
         ArtTapZone(env, SpotShape.RoundRect(0.06f)) { val vp = L.lcd.width / 160f; Rect(L.lcd.left + 6 * vp, L.lcd.top + 18 * vp, L.lcd.left + 58 * vp, L.lcd.top + 70 * vp) }
-        DPadControl(Modifier.at(L.dpad), Color(0xFF2A2A2E)) { arm ->
-            when (arm) { 0 -> env.actions.volumeUp(); 1 -> env.actions.next(); 2 -> env.actions.volumeDown(); else -> env.actions.previous() }
-        }
-        DomeButton({ env.actions.playPause() }, Modifier.at(L.a), Maroon, gloss = 0.4f)
-        DomeButton({ env.actions.toggleShuffle() }, Modifier.at(L.b), Maroon, gloss = 0.4f)
+        if (browsing) BrowserTouch(b!!, PbMenuStyle, Modifier.at(L.lcd))
+        val hc = handheldControls(env)
+        DPadControl(Modifier.at(L.dpad), Color(0xFF2A2A2E), onArm = hc.dpad)
+        DomeButton(hc.a, Modifier.at(L.a), Maroon, gloss = 0.4f)
+        DomeButton(hc.b, Modifier.at(L.b), Maroon, gloss = 0.4f)
         val rot = if (L.angled) -25f else 0f
-        PillButton({ env.actions.openMenu() }, Modifier.at(L.select).rotate(rot), pillColor)
+        PillButton(hc.menu, Modifier.at(L.select).rotate(rot), pillColor)
         MenuAnchor(
+            env,
+            Rect(L.select.left + L.select.width * 0.08f, L.select.top + L.select.height * 0.15f, L.select.right - L.select.width * 0.08f, L.select.bottom - L.select.height * 0.15f),
+            SpotShape.RoundRect(0.5f, angleDegrees = rot),
+        )
+        MusicAnchorAt(
             env,
             Rect(L.select.left + L.select.width * 0.08f, L.select.top + L.select.height * 0.15f, L.select.right - L.select.width * 0.08f, L.select.bottom - L.select.height * 0.15f),
             SpotShape.RoundRect(0.5f, angleDegrees = rot),
@@ -240,7 +267,7 @@ private fun DrawScope.drawBoyShell(L: PbLayout, body: Color, dark: Boolean, land
     text("NEXT", d.right - d.width / 6, d.bottom - d.height * 0.2f, dl, ink, Faces.sansBold, Align.Center)
     // SELECT / START captions (rotated with the pills)
     val rot = if (L.angled) -25f else 0f
-    listOf(L.select to "SKINS", L.start to "REPEAT").forEach { (r, label) ->
+    listOf(L.select to "MENU", L.start to "REPEAT").forEach { (r, label) ->
         rotate(rot, r.center) { text(label, r.center.x, r.bottom + ls * 0.9f, ls * 0.6f, ink, Faces.sansBold, Align.Center, spacing = 0.12f) }
     }
     // speaker slots

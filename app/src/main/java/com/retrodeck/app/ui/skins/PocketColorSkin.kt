@@ -13,6 +13,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
@@ -197,6 +198,21 @@ private fun pcLayout(s: DeviceScope, form: Form): PcLayout {
     )
 }
 
+/** The music menu on the color LCD: dot-font rows, highlighted like a game's menu cursor. */
+private val PcMenuStyle = BrowserStyle(
+    bg = SolidColor(Color(0xFFF4F1E6)),
+    ink = Color(0xFF1E2250),
+    dim = Color(0xFF6C6F8E),
+    selBg = SolidColor(Color(0xFF3A46B8)),
+    selInk = Color(0xFFFFF6C8),
+    selDim = Color(0xFFFFF6C8),
+    headBg = SolidColor(Color(0xFFE2384D)),
+    headInk = Color.White,
+    rule = Color(0xFF1E2250),
+    pixel = true,
+    rows = 8,
+)
+
 val PocketColorSkin = Skin(
     id = "console",
     name = "Pocket Color",
@@ -210,6 +226,7 @@ val PocketColorSkin = Skin(
     tips = listOf(
         "A plays / pauses. B toggles shuffle. START cycles repeat (off, all, one).",
         "D-pad: left / right skip songs, up / down change volume.",
+        "MENU opens your music on the screen: D-pad to scroll, A to play, B to go back. Themes are in there too.",
         "SELECT cycles this console's colors.",
         "Tap the cover on the screen to switch between pixel art and the original image.",
     ),
@@ -239,30 +256,40 @@ private fun PocketColorDevice(env: SkinEnv) {
             speakerHoles(L.speaker, L.speaker.width / 6.2f, L.speaker.width / 26f, body, diagonal = true)
         }
         // ---- live LCD
+        val b = env.browser
+        val browsing = b?.isOpen == true
         Canvas(Modifier.at(L.lcd)) {
-            clipRect { drawPocketColorLcd(np, pos, art ?: placeholder, time.value, if (env.rawArt) rawImg else null, rawMode = env.rawArt) }
+            clipRect {
+                if (browsing) drawBrowser(b!!, PcMenuStyle, np.isPlaying)
+                else drawPocketColorLcd(np, pos, art ?: placeholder, time.value, if (env.rawArt) rawImg else null, rawMode = env.rawArt)
+            }
             lcdGrid(Rect(Offset.Zero, size), size.width / 160f, Color.Black.copy(alpha = 0.06f))
             glassGlare(rrect(Rect(Offset.Zero, size), 2f), 0.8f)
         }
         // ---- controls
         ArtTapZone(env, SpotShape.RoundRect(0.06f)) { val vp = L.lcd.width / 160f; Rect(L.lcd.left + 50 * vp, L.lcd.top + 8 * vp, L.lcd.left + 110 * vp, L.lcd.top + 68 * vp) }
-        DPadControl(Modifier.at(L.dpad), buttonsFor(body), painter = if (isBlossom(body)) { r, a -> blossomDpad(r, a) } else null) { arm ->
-            when (arm) { 0 -> env.actions.volumeUp(); 1 -> env.actions.next(); 2 -> env.actions.volumeDown(); else -> env.actions.previous() }
-        }
+        if (browsing) BrowserTouch(b!!, PcMenuStyle, Modifier.at(L.lcd))
+        val hc = handheldControls(env)
+        DPadControl(Modifier.at(L.dpad), buttonsFor(body), painter = if (isBlossom(body)) { r, a -> blossomDpad(r, a) } else null, onArm = hc.dpad)
         if (isBlossom(body)) {
-            Pressable({ env.actions.playPause() }, Modifier.at(L.a)) { p -> blossomButton(size, p, "A") }
-            Pressable({ env.actions.toggleShuffle() }, Modifier.at(L.b)) { p -> blossomButton(size, p, "B") }
+            Pressable(hc.a, Modifier.at(L.a)) { p -> blossomButton(size, p, "A") }
+            Pressable(hc.b, Modifier.at(L.b)) { p -> blossomButton(size, p, "B") }
             Pressable({ env.actions.nextVariant() }, Modifier.at(L.select)) { p -> blossomPill(size, p) }
             Pressable({ env.actions.cycleRepeat() }, Modifier.at(L.start)) { p -> blossomPill(size, p) }
-            Pressable({ env.actions.openMenu() }, Modifier.at(L.menu)) { p -> blossomPill(size, p) }
+            Pressable(hc.menu, Modifier.at(L.menu)) { p -> blossomPill(size, p) }
         } else {
-            DomeButton({ env.actions.playPause() }, Modifier.at(L.a), buttonsFor(body), gloss = 0.35f)
-            DomeButton({ env.actions.toggleShuffle() }, Modifier.at(L.b), buttonsFor(body), gloss = 0.35f)
+            DomeButton(hc.a, Modifier.at(L.a), buttonsFor(body), gloss = 0.35f)
+            DomeButton(hc.b, Modifier.at(L.b), buttonsFor(body), gloss = 0.35f)
             PillButton({ env.actions.nextVariant() }, Modifier.at(L.select), pillsFor(body))
             PillButton({ env.actions.cycleRepeat() }, Modifier.at(L.start), pillsFor(body))
-            PillButton({ env.actions.openMenu() }, Modifier.at(L.menu), pillsFor(body))
+            PillButton(hc.menu, Modifier.at(L.menu), pillsFor(body))
         }
         MenuAnchor(
+            env,
+            Rect(L.menu.left + L.menu.width * 0.08f, L.menu.top + L.menu.height * 0.15f, L.menu.right - L.menu.width * 0.08f, L.menu.bottom - L.menu.height * 0.15f),
+            SpotShape.RoundRect(0.5f),
+        )
+        MusicAnchorAt(
             env,
             Rect(L.menu.left + L.menu.width * 0.08f, L.menu.top + L.menu.height * 0.15f, L.menu.right - L.menu.width * 0.08f, L.menu.bottom - L.menu.height * 0.15f),
             SpotShape.RoundRect(0.5f),
@@ -276,7 +303,7 @@ private fun DrawScope.drawShellPrint(L: PcLayout, body: Color, landscape: Boolea
     val ls = L.labelSize
     text("COLOR", L.select.center.x, L.select.bottom + ls * 1.25f, ls, ink, Faces.sansBold, Align.Center, spacing = 0.1f, emboss = 1f)
     text("REPEAT", L.start.center.x, L.start.bottom + ls * 1.25f, ls, ink, Faces.sansBold, Align.Center, spacing = 0.1f, emboss = 1f)
-    text("SKINS", L.menu.center.x, L.menu.bottom + ls * 1.25f, ls, ink, Faces.sansBold, Align.Center, spacing = 0.1f, emboss = 1f)
+    text("MENU", L.menu.center.x, L.menu.bottom + ls * 1.25f, ls, ink, Faces.sansBold, Align.Center, spacing = 0.1f, emboss = 1f)
     text("A", L.a.center.x + L.a.width * 0.42f, L.a.bottom + ls * 0.2f, ls * 1.5f, ink, Faces.sansBlack, Align.Center, emboss = 1f)
     text("PLAY/PAUSE", L.a.center.x, L.a.top - ls * 0.35f, ls * 0.9f, ink, Faces.sansBold, Align.Center, spacing = 0.06f, emboss = 1f)
     text("B", L.b.center.x + L.b.width * 0.42f, L.b.bottom + ls * 0.2f, ls * 1.5f, ink, Faces.sansBlack, Align.Center, emboss = 1f)
@@ -297,7 +324,7 @@ private fun DrawScope.drawBlossomPrint(L: PcLayout, landscape: Boolean) {
     val ls = L.labelSize
     whiteMark("COLOR", L.select.center.x, L.select.bottom + ls * 1.25f, ls, Faces.sansBold, Align.Center, 0.1f)
     whiteMark("REPEAT", L.start.center.x, L.start.bottom + ls * 1.25f, ls, Faces.sansBold, Align.Center, 0.1f)
-    whiteMark("SKINS", L.menu.center.x, L.menu.bottom + ls * 1.25f, ls, Faces.sansBold, Align.Center, 0.1f)
+    whiteMark("MENU", L.menu.center.x, L.menu.bottom + ls * 1.25f, ls, Faces.sansBold, Align.Center, 0.1f)
     whiteMark("PLAY/PAUSE", L.a.center.x, L.a.top - ls * 0.35f, ls * 0.9f, Faces.sansBold, Align.Center, 0.06f)
     whiteMark("SHUFFLE", L.b.center.x, L.b.bottom + ls * 1.5f, ls * 0.9f, Faces.sansBold, Align.Center, 0.06f)
     val d = L.dpad
