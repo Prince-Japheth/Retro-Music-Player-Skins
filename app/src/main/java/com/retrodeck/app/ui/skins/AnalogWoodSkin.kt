@@ -333,12 +333,35 @@ private fun DrawScope.drawVu(label: String, clock: MusicClock?, band: Int) {
 
 // ------------------------------------------------------------------ widget: slim receiver strip
 
-private fun awWidgetGeo(w: Float, h: Float): WidgetGeometry {
+/** Widget layout: the dial keeps its proportions (its text is sized from its height) and the controls scale with
+ *  the narrower of height and width, so nothing crowds or overlaps on squarish or very wide widgets. */
+private class AwWidgetLayout(w: Float, h: Float) {
     val cheek = w * 0.05f
-    val dial = Rect(cheek + w * 0.03f, h * 0.1f, w - cheek - w * 0.03f, h * 0.55f)
-    val tw = h * 0.13f
-    val toggles = List(3) { i -> Rect(Offset(w * (0.38f + i * 0.12f), h * 0.77f), tw) }
-    return WidgetGeometry(dial, toggles)
+    val s = min(h, w / 1.5f)
+    val dial: Rect
+    val ctrlY: Float
+    val knobR = s * 0.15f
+    val knobL: Offset
+    val knobR2: Offset
+    val toggles: List<Rect>
+    init {
+        val dl = cheek + w * 0.03f
+        val dr = w - cheek - w * 0.03f
+        val dh = min(h * 0.45f, (dr - dl) / 3.25f)
+        val top = h * 0.1f
+        dial = Rect(dl, top, dr, top + dh)
+        ctrlY = dial.bottom + (h - dial.bottom) * 0.5f
+        knobL = Offset(dl + knobR * 1.05f, ctrlY)
+        knobR2 = Offset(dr - knobR * 1.05f, ctrlY)
+        val tw = s * 0.13f
+        val gap = min(s * 0.216f, (knobR2.x - knobL.x - 2 * knobR) / 3.2f)
+        toggles = List(3) { i -> Rect(Offset(w / 2 + (i - 1) * gap - tw / 2, ctrlY - tw / 2), tw) }
+    }
+}
+
+private fun awWidgetGeo(w: Float, h: Float): WidgetGeometry {
+    val l = AwWidgetLayout(w, h)
+    return WidgetGeometry(l.dial, l.toggles)
 }
 
 private fun DrawScope.drawAwWidget(f: WidgetFrame) {
@@ -350,8 +373,9 @@ private fun DrawScope.drawAwWidget(f: WidgetFrame) {
     val d = f.geo.screen
     recess(rrect(d.inflate(3f), 3f), Color.Black, 3f)
     translate(d.left, d.top) { drawIntoLcd(d.size) { drawDial(f.np, f.np.livePosition(), fin, f.timeMs, f.rawArt) } }
-    knob(Offset(size.width * 0.17f, size.height * 0.77f), size.height * 0.15f, 0f, fin.plate.lighten(0.3f))
-    knob(Offset(size.width * 0.83f, size.height * 0.77f), size.height * 0.15f, 30f, fin.plate.lighten(0.3f))
+    val lay = AwWidgetLayout(size.width, size.height)
+    knob(lay.knobL, lay.knobR, 0f, fin.plate.lighten(0.3f))
+    knob(lay.knobR2, lay.knobR, 30f, fin.plate.lighten(0.3f))
     val labels = listOf("◀◀", if (f.np.isPlaying) "PAUSE" else "PLAY", "▶▶")
     f.geo.buttons.forEachIndexed { i, r ->
         val c = r.center
@@ -360,6 +384,6 @@ private fun DrawScope.drawAwWidget(f: WidgetFrame) {
         val tip = c + Offset(0f, if (i == 1 && f.np.isPlaying) -w * 0.35f else w * 0.35f)
         drawLine(Color(0xFFDCDCDC), c, tip, w * 0.13f, StrokeCap.Round)
         drawCircle(Color.White, w * 0.1f, tip)
-        text(labels[i], c.x, r.bottom + size.height * 0.08f, size.height * 0.06f, fin.ink, Faces.sansBold, Align.Center)
+        text(labels[i], c.x, r.bottom + lay.s * 0.08f, lay.s * 0.06f, fin.ink, Faces.sansBold, Align.Center)
     }
 }
