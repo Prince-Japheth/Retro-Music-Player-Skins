@@ -201,7 +201,8 @@ fun PlayerScreen(
             val mu = musicAnchor
             if (m != null && a != null) {
                 val steps = listOfNotNull(
-                    mu?.let { it to stringResource(R.string.hint_music) },
+                    // on devices whose MENU is the music menu, the menu tip below already says so
+                    mu?.takeIf { it.rect != m.rect }?.let { it to stringResource(R.string.hint_music) },
                     m to stringResource(R.string.hint_menu),
                     a to stringResource(R.string.hint_art),
                 )
