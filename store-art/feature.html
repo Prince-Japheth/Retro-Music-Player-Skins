@@ -7,7 +7,7 @@
 <style>
   body { width: 1024px; height: 500px; overflow: hidden; }
   .fg { position: relative; width: 1024px; height: 500px; overflow: hidden; background: var(--ink); color: var(--cream); }
-  .copy { position: absolute; left: 58px; top: 70px; z-index: 3; }
+  .copy { position: absolute; left: 92px; top: 70px; z-index: 3; }
   .copy .tag { font-size: 13px; }
   .copy .tag b { height: 26px; padding: 0 10px; border-radius: 13px; }
   .title { font-weight: 800; font-size: 76px; line-height: .9; letter-spacing: -.022em; font-variation-settings: "wdth" 88, "opsz" 96; margin-top: 24px; }
@@ -36,12 +36,17 @@
     <div class="title">Retro Music<br>Player <i>&amp; Widget</i></div>
     <div class="line">Nine retro players for your home screen.</div>
   </div>
+  <div class="stage" style="perspective:1500px;perspective-origin:75% 30%;z-index:1">
+    <!-- full-screen players fanned out behind the home-screen phone -->
+    <div data-build='{"screen":"sidea","w":180,"x":448,"y":-8,"tilt":"rotateX(20deg) rotateY(-24deg) rotateZ(-38deg) translateZ(-110px)","sx":20,"sy":30}'></div>
+    <div data-build='{"screen":"console","w":195,"x":538,"y":-6,"tilt":"rotateX(20deg) rotateY(-24deg) rotateZ(-24deg) translateZ(-55px)","sx":20,"sy":30}'></div>
+  </div>
   <div class="stage" style="perspective:1500px;perspective-origin:75% 30%;z-index:2">
     <div data-build='{"home":"console_0","wy":26,"w":250,"x":640,"y":40,"tilt":"rotateX(20deg) rotateY(-24deg) rotateZ(-10deg)","sx":20,"sy":30,"depth":18}'></div>
   </div>
   <div data-build='{"card":"sidea_0","w":250,"x":470,"y":300,"rot":-8}'></div>
-  <div data-build='{"card":"pocketboy_0","w":230,"x":820,"y":60,"rot":9}'></div>
-  <div data-build='{"card":"dailyspin_0","w":240,"x":810,"y":330,"rot":-5}'></div>
+  <div data-build='{"card":"pocketboy_0","w":210,"x":742,"y":60,"rot":9}'></div>
+  <div data-build='{"card":"dailyspin_0","w":220,"x":734,"y":330,"rot":-5}'></div>
 </div>
 <script src="hw.js"></script><script>build()</script>
 </body>
