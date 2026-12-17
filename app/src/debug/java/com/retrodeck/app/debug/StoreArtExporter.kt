@@ -49,6 +49,22 @@ class StoreArtExporter : Activity() {
             val w = 540f * scale
             val h = 540f * scale / intent.getFloatExtra("ar", 1.8f)
             val geoJson = StringBuilder("{")
+            // The newspaper prints lyrics. Real lyrics can't go in store art, so it gets an original
+            // song written for the listing, with synced lines so one is highlighted as "being sung".
+            val paperNp = np.copy(title = "Front Page Love", artist = "The Night Editions", album = "Late Edition")
+            val words = listOf(
+                "Ink on my fingers, ink on the moon,", "stop the presses, I'm coming home soon.",
+                "Every headline whispers your name,", "every column reads the same.",
+                "Hold the front page, hold me tight,", "we're the story of the night.",
+                "Paper hearts and neon rain,", "print it twice and play again.",
+            )
+            com.retrodeck.app.media.LyricsRepository.showForPreview(
+                com.retrodeck.app.media.LyricsRepository.State(
+                    key = com.retrodeck.app.media.LyricsRepository.keyOf(paperNp.title, paperNp.artist),
+                    status = com.retrodeck.app.media.LyricsRepository.Status.Found,
+                    synced = words.mapIndexed { i, t -> com.retrodeck.app.media.LyricsRepository.Line(40_000L + i * 4_000L, t) },
+                )
+            )
             for (skin in SkinCatalog.all) {
                 runCatching {
                     val g = skin.widgetLayout(w, h)
@@ -63,7 +79,7 @@ class StoreArtExporter : Activity() {
                 for (v in skin.variants.indices) {
                     runCatching {
                         val geo = skin.widgetLayout(w, h)
-                        val frame = WidgetFrame(np, v, art, geo, t = 0.4f, timeMs = 440L, levels = levels, beatIndex = 1, phase = 0.3f)
+                        val frame = WidgetFrame(if (skin.id == "dailyspin") paperNp else np, v, art, geo, t = 0.4f, timeMs = 440L, levels = levels, beatIndex = 1, phase = 0.3f)
                         val img = ImageBitmap(w.toInt(), h.toInt())
                         CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(img), Size(w, h)) {
                             skin.widget(this, frame)
