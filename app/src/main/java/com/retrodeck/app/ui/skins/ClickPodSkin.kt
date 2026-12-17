@@ -116,7 +116,8 @@ val ClickPodSkin = Skin(
     widget = { f -> drawPodWidget(f) },
     tipLook = TipLooks.ClickPod,
     tips = listOf(
-        "Tap ⏮ ⏭ to skip, ▶❚❚ to play / pause. MENU opens themes.",
+        "MENU opens your music: turn the wheel to scroll, press the center to play. Themes are in there too.",
+        "Tap ⏮ ⏭ to skip, ▶❚❚ to play / pause.",
         "Drag your thumb around the wheel to scrub through the song.",
         "Press the center button for Shuffle, again for Repeat, then turn the wheel to change it.",
         "Tap the cover to show it full screen.",
@@ -147,14 +148,24 @@ private fun ClickPodDevice(env: SkinEnv) {
             drawPath(mask, Color(0xFF0B0B0D))
             innerShadow(mask, Color.Black.copy(alpha = 0.6f), blur = 4f, dy = 2f)
         }
+        val browsing = env.browser?.isOpen == true
         Canvas(Modifier.at(L.screen)) {
-            clipRect { drawPodLcd(np, pos, art, time.value, battery.value, panel, env.rawArt) }
+            clipRect {
+                if (browsing) drawBrowser(env.browser!!, PodMenuStyle, np.isPlaying)
+                else drawPodLcd(np, pos, art, time.value, battery.value, panel, env.rawArt)
+            }
             glassGlare(rrect(Rect(Offset.Zero, size), 0f), 1.1f)
         }
         ArtTapZone(env, SpotShape.RoundRect(0.05f)) { if (env.rawArt) L.screen else { val u = L.screen.width / 320f; Rect(L.screen.left + 12 * u, L.screen.top + 32 * u, L.screen.left + 132 * u, L.screen.top + 152 * u) } }
+        if (browsing) BrowserTouch(env.browser!!, PodMenuStyle, Modifier.at(L.screen))
         val wr = L.wheel.minDimension / 2f * 0.97f
         val wc = L.wheel.center
         MenuAnchor(
+            env,
+            Rect(wc.x - wr * 0.24f, wc.y - wr * 0.86f, wc.x + wr * 0.24f, wc.y - wr * 0.68f),
+            SpotShape.RoundRect(0.5f),
+        )
+        MusicAnchorAt(
             env,
             Rect(wc.x - wr * 0.24f, wc.y - wr * 0.86f, wc.x + wr * 0.24f, wc.y - wr * 0.68f),
             SpotShape.RoundRect(0.5f),
@@ -207,6 +218,8 @@ private fun ClickWheel(env: SkinEnv, fin: PodFinish, modifier: Modifier, panel: 
                     fun detent(dir: Int) {
                         view.tick()
                         touched()
+                        val b = env.browser
+                        if (b != null && b.isOpen) { b.move(dir); return }
                         when (currentPanel) {
                             Panel.Shuffle -> if ((dir > 0) != np.shuffle) env.actions.toggleShuffle()
                             Panel.Repeat -> if (dir > 0) env.actions.cycleRepeat() else { env.actions.cycleRepeat(); env.actions.cycleRepeat() }
@@ -225,19 +238,20 @@ private fun ClickWheel(env: SkinEnv, fin: PodFinish, modifier: Modifier, panel: 
                             lastAngle = a
                             acc += d
                             if (kotlin.math.abs(acc) > 6f) scrolled = true
-                            val step = if (currentPanel == Panel.Scrub) 24f else 40f
+                            val step = if (env.browser?.isOpen == true) 18f else if (currentPanel == Panel.Scrub) 24f else 40f
                             while (acc >= step) { acc -= step; detent(1) }
                             while (acc <= -step) { acc += step; detent(-1) }
                             if (scrolled) { pressedZone = -1; ch.consume() }
                         }
                     }
                     view.clickUp()
+                    val b = env.browser
                     if (!scrolled) when (startZone) {
-                        0 -> env.actions.openMenu()
+                        0 -> if (b != null) b.menu() else env.actions.openMenu()
                         1 -> env.actions.next()
                         2 -> env.actions.playPause()
                         3 -> env.actions.previous()
-                        4 -> center()
+                        4 -> if (b != null && b.isOpen) b.select() else center()
                     }
                     pressedZone = -1
                 }
@@ -288,6 +302,21 @@ private fun DrawScope.skipGlyph(at: Offset, g: Float, color: Color, forward: Boo
 // ------------------------------------------------------------------ the LCD (320 x 240 virtual units)
 
 private val Blue = Color(0xFF2E7BD6)
+
+/** The music menu in the player's own look: white list, blue highlight, silver title bar. */
+private val PodMenuStyle = BrowserStyle(
+    bg = Brush.verticalGradient(listOf(Color.White, Color(0xFFEFF1F4))),
+    ink = Color(0xFF1A1D22),
+    dim = Color(0xFF7A828A),
+    selBg = Brush.verticalGradient(listOf(Color(0xFF9CCBF5), Color(0xFF3D8BDB), Color(0xFF2569B5))),
+    selInk = Color.White,
+    selDim = Color.White.copy(alpha = 0.85f),
+    headBg = Brush.verticalGradient(listOf(Color(0xFFF6F8FA), Color(0xFFD5DBE1), Color(0xFFBFC7CF))),
+    headInk = Color(0xFF1A1D22),
+    rule = Color(0xFF8E979F),
+    face = Faces.sansBold,
+    rows = 6,
+)
 
 fun DrawScope.drawPodLcd(np: NowPlaying, pos: Long, art: ImageBitmap?, timeMs: Long, battery: Battery, panel: Int = Panel.Scrub, fullArt: Boolean = false) {
     if (fullArt) {
