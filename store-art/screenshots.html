@@ -40,12 +40,12 @@
   <!-- backgrounds -->
   <div class="bgs grain" style="left:0;background:var(--cream)"><div class="halftone" style="right:-60px;top:560px;width:420px;height:420px;border-radius:50%"></div></div>
   <div class="bgs grain dark" style="left:1080px;background:var(--ink)"></div>
-  <div class="bgs grain" style="left:2160px;background:var(--cream)"><div class="halftone" style="left:-80px;bottom:-60px;width:520px;height:520px;border-radius:50%"></div></div>
-  <div class="bgs grain dark" style="left:3240px;background:var(--grape)"><div class="halftone" style="--dot:rgba(255,255,255,.12);right:-120px;top:420px;width:560px;height:560px;border-radius:50%"></div></div>
-  <div class="bgs grain dark" style="left:4320px;background:var(--ink)"></div>
-  <div class="bgs grain" style="left:5400px;background:var(--mustard)"><div class="halftone" style="--dot:rgba(22,19,29,.14);left:-100px;top:1300px;width:600px;height:600px;border-radius:50%"></div></div>
-  <div class="bgs grain" style="left:6480px;background:var(--paper)"></div>
-  <div class="bgs grain dark" style="left:7560px;background:var(--tomato)"><div class="halftone" style="--dot:rgba(22,19,29,.16);right:-80px;top:300px;width:500px;height:500px;border-radius:50%"></div></div>
+  <div class="bgs grain" style="left:2160px;background:var(--mustard)"><div class="halftone" style="--dot:rgba(22,19,29,.14);left:-100px;top:1300px;width:600px;height:600px;border-radius:50%"></div></div>
+  <div class="bgs grain dark" style="left:3240px;background:var(--tomato)"><div class="halftone" style="--dot:rgba(22,19,29,.16);right:-80px;top:300px;width:500px;height:500px;border-radius:50%"></div></div>
+  <div class="bgs grain" style="left:4320px;background:var(--cream)"><div class="halftone" style="left:-80px;bottom:-60px;width:520px;height:520px;border-radius:50%"></div></div>
+  <div class="bgs grain dark" style="left:5400px;background:var(--grape)"><div class="halftone" style="--dot:rgba(255,255,255,.12);right:-120px;top:420px;width:560px;height:560px;border-radius:50%"></div></div>
+  <div class="bgs grain dark" style="left:6480px;background:var(--ink)"></div>
+  <div class="bgs grain" style="left:7560px;background:var(--paper)"></div>
 
   <svg id="ribbon" width="8640" height="1920" viewBox="0 0 8640 1920"></svg>
 
@@ -78,10 +78,37 @@
     </div>
   </section>
 
-  <!-- 03 CONTROLS -->
+  <!-- 03 FULL SCREEN -->
   <section class="fr" style="left:2160px">
     <div class="top">
-      <div class="tag"><b>03</b>One-tap controls</div>
+      <div class="tag"><b>03</b>Full-screen mode</div>
+      <div class="h">Tap the widget.<br><i>Your phone becomes</i><br>the player.</div>
+    </div>
+    <div class="stage" style="perspective-origin:50% 60%">
+      <div data-build='{"home":"console_0","wy":27,"w":400,"x":40,"y":1000,"tilt":"rotateX(14deg) rotateY(26deg) rotateZ(-8deg)"}'></div>
+      <div data-build='{"screen":"console","w":540,"x":480,"y":830,"tilt":"rotateX(10deg) rotateY(-22deg) rotateZ(5deg) translateZ(80px)","sx":-40}'></div>
+    </div>
+    <svg style="position:absolute;left:300px;top:1110px;overflow:visible;z-index:6" width="260" height="200" viewBox="0 0 260 200">
+      <path d="M10 150 C 60 10, 170 -10, 240 70" fill="none" stroke="var(--ink)" stroke-width="9" stroke-linecap="round"/>
+      <path d="M200 66 L 244 74 L 236 28" fill="none" stroke="var(--ink)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+  </section>
+
+  <!-- 04 GALLERY: the other favourites, full screen -->
+  <section class="fr dark" style="left:3240px">
+    <div class="top">
+      <div class="tag"><b>04</b>Full-screen players</div>
+      <div class="h">Every player<br><i>goes full screen.</i></div>
+    </div>
+    <div class="stage" style="perspective:2400px;perspective-origin:50% 40%">
+      <div class="obj" id="gallery" style="left:0;top:0;width:1080px;height:1920px"></div>
+    </div>
+  </section>
+
+  <!-- 05 CONTROLS -->
+  <section class="fr" style="left:4320px">
+    <div class="top">
+      <div class="tag"><b>05</b>One-tap controls</div>
       <div class="h">Skip, pause, play.<br><i>No app to open.</i></div>
       <div class="sub">Every widget has real buttons that control whatever's playing.</div>
     </div>
@@ -92,10 +119,10 @@
     </div>
   </section>
 
-  <!-- 04 COLORS: a row of phones, one per colorway -->
-  <section class="fr dark" style="left:3240px">
+  <!-- 06 COLORS: a row of phones, one per colorway -->
+  <section class="fr dark" style="left:5400px">
     <div class="top">
-      <div class="tag"><b>04</b>Colorways</div>
+      <div class="tag"><b>06</b>Colorways</div>
       <div class="h">Your colors.<br><i>Or your album's.</i></div>
     </div>
     <div class="stage" style="perspective:2000px;perspective-origin:30% 45%">
@@ -114,10 +141,10 @@
     <div class="mono" style="position:absolute;left:84px;top:1805px;font-size:21px;letter-spacing:.12em;opacity:.8;z-index:6">PRESETS · ANY COLOR · <b>A</b> = MATCH THE ALBUM ART</div>
   </section>
 
-  <!-- 05 ALIVE -->
-  <section class="fr dark" style="left:4320px">
+  <!-- 07 ALIVE -->
+  <section class="fr dark" style="left:6480px">
     <div class="top">
-      <div class="tag"><b>05</b>Alive on your home screen</div>
+      <div class="tag"><b>07</b>Alive on your home screen</div>
       <div class="h">Reels spin.<br>Pixels dance.<br><i>Meters bounce.</i></div>
       <div class="led" style="margin-top:36px">Moves to your actual music</div>
     </div>
@@ -130,26 +157,10 @@
     <div class="note" style="left:960px;top:1800px;transform:rotate(8deg)">♪</div>
   </section>
 
-  <!-- 06 FULL SCREEN -->
-  <section class="fr" style="left:5400px">
+  <!-- 08 DAILY SPIN -->
+  <section class="fr" style="left:7560px">
     <div class="top">
-      <div class="tag"><b>06</b>Full-screen mode</div>
-      <div class="h">Tap the widget.<br><i>Your phone becomes</i><br>the player.</div>
-    </div>
-    <div class="stage" style="perspective-origin:50% 60%">
-      <div data-build='{"home":"analogwood_0","wy":27,"w":400,"x":40,"y":1000,"tilt":"rotateX(14deg) rotateY(26deg) rotateZ(-8deg)"}'></div>
-      <div data-build='{"screen":"analogwood","w":540,"x":480,"y":830,"tilt":"rotateX(10deg) rotateY(-22deg) rotateZ(5deg) translateZ(80px)","sx":-40}'></div>
-    </div>
-    <svg style="position:absolute;left:300px;top:1110px;overflow:visible;z-index:6" width="260" height="200" viewBox="0 0 260 200">
-      <path d="M10 150 C 60 10, 170 -10, 240 70" fill="none" stroke="var(--ink)" stroke-width="9" stroke-linecap="round"/>
-      <path d="M200 66 L 244 74 L 236 28" fill="none" stroke="var(--ink)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
-    </svg>
-  </section>
-
-  <!-- 07 DAILY SPIN -->
-  <section class="fr" style="left:6480px">
-    <div class="top">
-      <div class="tag"><b>07</b>The Daily Spin</div>
+      <div class="tag"><b>08</b>The Daily Spin</div>
       <div class="rule" style="margin-top:36px"></div>
       <div class="paperhead" style="font-weight:900;font-size:128px;line-height:.92;letter-spacing:-.02em;margin-top:22px">Extra! Every song makes the <i style="font-style:italic;font-weight:700;color:var(--tomato)">front page.</i></div>
       <div class="rule thin" style="margin-top:28px"></div>
@@ -168,24 +179,6 @@
     </div>
   </section>
 
-  <!-- 08 PICK YOURS -->
-  <section class="fr dark" style="left:7560px">
-    <div class="top">
-      <div class="tag"><b>08</b>Pick yours</div>
-      <div class="h">Your music,<br><i>retro reborn.</i></div>
-    </div>
-    <div class="stage" style="perspective:2000px;perspective-origin:50% 50%">
-      <div data-build='{"screen":"pocketboy","w":420,"x":40,"y":740,"tilt":"rotateY(38deg) rotateZ(-3deg) translateZ(-120px)","sx":50}'></div>
-      <div data-build='{"screen":"walktape","w":420,"x":620,"y":740,"tilt":"rotateY(-38deg) rotateZ(3deg) translateZ(-120px)","sx":-30}'></div>
-      <div data-build='{"screen":"sidea","w":460,"x":310,"y":640,"tilt":"rotateX(4deg) translateZ(60px)"}'></div>
-    </div>
-    <div class="chips" style="top:1660px;justify-content:center">
-      <span class="chip"><span class="dot" style="--c:var(--mint)"></span>Any music app</span>
-      <span class="chip"><span class="dot"></span>Live visualizers</span>
-      <span class="chip"><span class="dot" style="--c:var(--pink)"></span>Synced lyrics</span>
-      <span class="chip"><span class="dot" style="--c:#7fb2ff"></span>Landscape &amp; foldables</span>
-    </div>
-  </section>
 </div>
 
 <script src="hw.js"></script>
@@ -208,6 +201,17 @@ if (has('lineup')) {
     const c = i % 3, r = Math.floor(i / 3), w = 320;
     return phone3d(homeScreen(id, 44, w, false), { w, wy: 44, x: 20 + c * 350, y: 560 + r * 560 + (c === 1 ? 60 : 0),
       tilt: `rotateX(18deg) rotateY(-22deg) rotateZ(-6deg) translateZ(${r * 60}px)`, sx: 26, sy: 40, depth: 20 });
+  }).join('');
+}
+
+// gallery: the other five favourites in full-screen mode, in order.
+if (has('gallery')) {
+  const ids = ['sidea','pocketboy','dailyspin','walktape','analogwood'];
+  has('gallery').innerHTML = ids.map((id, i) => {
+    const r = i < 3 ? 0 : 1, c = r ? i - 3 : i, w = 320;
+    const x = r ? 200 + c * 360 : 20 + c * 350;
+    return phone3d(shot(id), { w, x, y: 520 + r * 640 + (r === 0 && c === 1 ? 60 : 0),
+      tilt: `rotateX(14deg) rotateY(-20deg) rotateZ(-5deg) translateZ(${r * 60}px)`, sx: 26, sy: 40, depth: 20 });
   }).join('');
 }
 
