@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>RetroDeck · Feature graphic</title>
+<link rel="stylesheet" href="common.css">
+<style>
+  body { width: 1024px; height: 500px; overflow: hidden; }
+  .fg { position: relative; width: 1024px; height: 500px; overflow: hidden; background: var(--ink); color: var(--cream); }
+  .copy { position: absolute; left: 58px; top: 70px; z-index: 3; }
+  .copy .tag { font-size: 13px; }
+  .copy .tag b { height: 26px; padding: 0 10px; border-radius: 13px; }
+  .title { font-weight: 800; font-size: 76px; line-height: .9; letter-spacing: -.022em; font-variation-settings: "wdth" 88, "opsz" 96; margin-top: 24px; }
+  .title i { font-family: 'Instrument Serif'; font-weight: 400; letter-spacing: -.01em; font-size: 1.12em; color: var(--mustard); }
+  .line { font: 500 20px/1.3 'Bricolage Grotesque'; opacity: .8; margin-top: 22px; max-width: 440px; }
+  .sun { position: absolute; right: -250px; top: -150px; width: 760px; height: 760px; border-radius: 50%; z-index: 0;
+    background: linear-gradient(180deg, #ffd66b 0%, #ff8a4c 50%, #f0457c 100%); opacity: .95;
+    -webkit-mask: linear-gradient(180deg, #000 0 50%, transparent 50% 54%, #000 54% 62%, transparent 62% 67%, #000 67% 75%, transparent 75% 81%, #000 81% 88%, transparent 88% 100%); }
+  .halftone { position: absolute; left: 330px; bottom: -80px; width: 300px; height: 300px; border-radius: 50%; background-image: radial-gradient(rgba(242,232,213,.14) 28%, transparent 30%); background-size: 14px 14px; z-index: 0; }
+  .wcard { z-index: 2; filter: drop-shadow(0 18px 22px rgba(0,0,0,.5)) drop-shadow(0 4px 6px rgba(0,0,0,.3)); }
+  svg { position: absolute; inset: 0; z-index: 1; }
+</style>
+</head>
+<body>
+<div class="fg grain dark">
+  <div class="sun"></div>
+  <div class="halftone"></div>
+  <svg width="1024" height="500" viewBox="0 0 1024 500">
+    <path d="M-20 430 C 180 360, 330 520, 520 400 S 820 250, 1060 330" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="22" transform="translate(0 8)"/>
+    <path d="M-20 430 C 180 360, 330 520, 520 400 S 820 250, 1060 330" fill="none" stroke="#3B2619" stroke-width="18"/>
+    <path d="M-20 430 C 180 360, 330 520, 520 400 S 820 250, 1060 330" fill="none" stroke="#7A5236" stroke-width="3" transform="translate(0 -4)"/>
+  </svg>
+  <div class="copy">
+    <div class="tag"><b>NEW</b>Music player + widgets</div>
+    <div class="title">Retro Music<br>Player <i>&amp; Widget</i></div>
+    <div class="line">Nine retro players for your home screen.</div>
+  </div>
+  <div class="wcard" style="width:330px;left:470px;top:40px;transform:rotate(-8deg)"><img src="assets/widgets/widget_console_0.webp"></div>
+  <div class="wcard" style="width:330px;left:720px;top:70px;transform:rotate(7deg)"><img src="assets/widgets/widget_pocketpet_0.webp"></div>
+  <div class="wcard" style="width:360px;left:540px;top:215px;transform:rotate(3deg)"><img src="assets/widgets/widget_walktape_0.webp"></div>
+  <div class="wcard" style="width:300px;left:820px;top:290px;transform:rotate(-6deg)"><img src="assets/widgets/widget_streetbox_2.webp"></div>
+</div>
+</body>
+</html>

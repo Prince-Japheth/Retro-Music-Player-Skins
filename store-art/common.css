@@ -1,0 +1,100 @@
+/* Shared look for the Play Store art. Frames are 1080x1920 CSS px, rendered at 1.5x. */
+@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=Instrument+Serif:ital@0;1&family=Space+Mono:wght@400;700&family=Playfair+Display:ital,wght@0,900;1,700&display=block');
+
+:root {
+  --cream: #F2E8D5;
+  --paper: #EADFC6;
+  --ink: #16131D;
+  --tomato: #F2542D;
+  --mustard: #F5B83D;
+  --cobalt: #2B57F0;
+  --grape: #5B2FC2;
+  --mint: #39B58A;
+  --pink: #EE6AA7;
+  --tape: #3B2619;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: #000; }
+body { font-family: 'Bricolage Grotesque', sans-serif; color: var(--ink); -webkit-font-smoothing: antialiased; }
+img { display: block; }
+
+.grain::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply; opacity: .35;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='300' height='300'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5  0 0 0 0 .45  0 0 0 0 .4  0 0 0 .55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+.dark.grain::after { mix-blend-mode: screen; opacity: .18; }
+
+/* ---------- type ---------- */
+.tag {
+  font: 700 23px/1 'Space Mono', monospace; letter-spacing: .16em; text-transform: uppercase;
+  display: inline-flex; align-items: center; gap: 16px;
+}
+.tag b { display: inline-grid; place-items: center; height: 42px; padding: 0 14px; border-radius: 21px; background: var(--ink); color: var(--cream); letter-spacing: .06em; }
+.dark .tag b, .tag.inv b { background: var(--cream); color: var(--ink); }
+.h {
+  font-weight: 800; font-size: 128px; line-height: .9; letter-spacing: -.022em; font-variation-settings: "wdth" 88, "opsz" 96;
+}
+.h i {
+  font-family: 'Instrument Serif', serif; font-weight: 400; font-style: italic; letter-spacing: -.02em;
+  font-size: 1.12em; line-height: .8;
+}
+.sub { font: 500 34px/1.25 'Bricolage Grotesque'; letter-spacing: -.01em; max-width: 860px; opacity: .78; }
+.hl { position: relative; white-space: nowrap; z-index: 0; }
+.hl::before { content: ""; position: absolute; left: -.06em; right: -.06em; bottom: .02em; height: .34em; background: var(--hlc, var(--mustard)); z-index: -1; border-radius: .08em; transform: rotate(-1.2deg); }
+
+/* ---------- phone ---------- */
+.phone {
+  position: absolute; width: var(--w, 560px); aspect-ratio: 1206 / 2482;
+  border-radius: calc(var(--w, 560px) * .13); background: #0c0c0f; padding: calc(var(--w, 560px) * .024);
+  box-shadow: 0 60px 90px -30px rgba(10, 6, 20, .55), 0 18px 30px -12px rgba(10, 6, 20, .35),
+              inset 0 0 0 2px #34343c, inset 0 0 0 5px #0c0c0f, inset 0 0 0 6px #23232a;
+}
+.phone .scr { position: relative; width: 100%; height: 100%; border-radius: calc(var(--w, 560px) * .108); overflow: hidden; background: #000; }
+.phone .scr > img { width: 100%; height: 100%; object-fit: cover; }
+.phone .scr::after { /* punch-hole camera */
+  content: ""; position: absolute; top: calc(var(--w, 560px) * .03); left: 50%; width: calc(var(--w, 560px) * .045); aspect-ratio: 1;
+  transform: translateX(-50%); border-radius: 50%; background: radial-gradient(circle at 35% 35%, #2c3550, #050507 60%); z-index: 9;
+}
+.phone .glare { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 8;
+  background: linear-gradient(115deg, rgba(255,255,255,.16) 0%, rgba(255,255,255,0) 32%); }
+
+/* ---------- home screen ---------- */
+.home { position: absolute; inset: 0; color: #fff; font-family: 'Bricolage Grotesque'; }
+.wall { position: absolute; inset: 0; overflow: hidden;
+  background: linear-gradient(180deg, #120b2e 0%, #3a1764 34%, #a8336f 56%, #f2794d 66%, #22103d 66.2%, #0e0820 100%); }
+.wall .sun { position: absolute; left: 50%; top: 44%; width: 62%; aspect-ratio: 1; transform: translateX(-50%); border-radius: 50%;
+  background: linear-gradient(180deg, #ffd66b 0%, #ff8a4c 55%, #f0457c 100%);
+  -webkit-mask: linear-gradient(180deg, #000 0 52%, transparent 52% 55%, #000 55% 63%, transparent 63% 67%, #000 67% 74%, transparent 74% 79%, #000 79% 85%, transparent 85% 100%); }
+.wall .grid { position: absolute; left: -50%; right: -50%; top: 66%; height: 60%; transform-origin: top; transform: perspective(300px) rotateX(62deg);
+  background:
+    repeating-linear-gradient(90deg, rgba(255,92,170,.75) 0 2px, transparent 2px 46px),
+    repeating-linear-gradient(180deg, rgba(255,92,170,.75) 0 2px, transparent 2px 40px); }
+.status { position: absolute; top: 3.2%; left: 8%; right: 8%; display: flex; justify-content: space-between; font: 600 calc(var(--w) * .032)/1 'Bricolage Grotesque'; z-index: 3; }
+.status .dots { display: flex; gap: .35em; align-items: center; }
+.status .dots i { display: block; width: 1.15em; height: .62em; border-radius: .14em; background: #fff; }
+.clock { position: absolute; top: 8.5%; left: 7%; z-index: 3; }
+.clock .t { font: 800 calc(var(--w) * .2)/1 'Bricolage Grotesque'; letter-spacing: -.02em; font-variation-settings: "wdth" 78; }
+.clock .d { font: 500 calc(var(--w) * .042)/1.2 'Bricolage Grotesque'; opacity: .9; margin-top: .3em; }
+.hwidget { position: absolute; left: 3.5%; right: 3.5%; z-index: 4; filter: drop-shadow(0 calc(var(--w) * .02) calc(var(--w) * .03) rgba(0,0,0,.45)); }
+.hwidget img { width: 100%; }
+.apps { position: absolute; left: 7%; right: 7%; display: grid; grid-template-columns: repeat(4, 1fr); gap: calc(var(--w) * .05) 0; z-index: 3; justify-items: center; }
+.app { display: grid; justify-items: center; gap: calc(var(--w) * .018); font: 500 calc(var(--w) * .029)/1 'Bricolage Grotesque'; }
+.app i { display: block; width: calc(var(--w) * .145); aspect-ratio: 1; border-radius: 32%; position: relative; box-shadow: 0 4px 10px rgba(0,0,0,.25); }
+.app i::after { content: ""; position: absolute; inset: 28%; border-radius: var(--gr, 50%); background: rgba(255,255,255,.92); }
+.searchbar { position: absolute; left: 7%; right: 7%; bottom: 4.5%; height: calc(var(--w) * .12); border-radius: 999px; background: rgba(255,255,255,.22); backdrop-filter: blur(8px); z-index: 3; }
+.searchbar::before { content: ""; position: absolute; left: 6%; top: 50%; width: calc(var(--w) * .04); aspect-ratio: 1; border: 3px solid #fff; border-radius: 50%; transform: translateY(-60%); }
+.navpill { position: absolute; bottom: 1.4%; left: 50%; width: 30%; height: 5px; border-radius: 3px; background: rgba(255,255,255,.85); transform: translateX(-50%); z-index: 3; }
+
+/* ---------- floating widget card ---------- */
+.wcard { position: absolute; filter: drop-shadow(0 30px 40px rgba(10, 6, 20, .38)) drop-shadow(0 8px 12px rgba(10, 6, 20, .22)); }
+.wcard img { width: 100%; }
+
+/* ---------- chips ---------- */
+.chip { display: inline-flex; align-items: center; gap: 14px; padding: 18px 28px; border-radius: 999px; background: var(--ink); color: var(--cream);
+  font: 700 30px/1 'Bricolage Grotesque'; letter-spacing: -.01em; white-space: nowrap; }
+.chip .dot { width: 14px; height: 14px; border-radius: 50%; background: var(--c, var(--mustard)); }
+.chip.light { background: var(--cream); color: var(--ink); }
+.led { display: inline-flex; align-items: center; gap: 10px; font: 700 20px/1 'Space Mono'; letter-spacing: .14em; text-transform: uppercase; }
+.led::before { content: ""; width: 14px; height: 14px; border-radius: 50%; background: #ff3b30; box-shadow: 0 0 0 4px rgba(255,59,48,.22), 0 0 16px #ff3b30; }
+.mono { font-family: 'Space Mono', monospace; }
