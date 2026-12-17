@@ -39,6 +39,9 @@ object LyricsRepository {
 
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state.asStateFlow()
+
+    /** Puts [s] on screen directly, for previews and store-art exports (debug builds). */
+    internal fun showForPreview(s: State) { _state.value = s }
     private val cache = object : LinkedHashMap<String, State>(32, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, State>?) = size > 40
     }
