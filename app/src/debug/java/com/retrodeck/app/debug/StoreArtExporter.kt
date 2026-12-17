@@ -28,11 +28,18 @@ import kotlin.math.sin
 class StoreArtExporter : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (intent.getBooleanExtra("pin", false)) {
+            // Ask the launcher to add the widget, for checking it on a real home screen.
+            val mgr = android.appwidget.AppWidgetManager.getInstance(this)
+            mgr.requestPinAppWidget(android.content.ComponentName(this, com.retrodeck.app.widget.RetroWidgetReceiver::class.java), null, null)
+            finish()
+            return
+        }
         val scale = intent.getIntExtra("scale", 3).coerceIn(1, 4)
         val title = intent.getStringExtra("title") ?: "Midnight City"
         val artist = intent.getStringExtra("artist") ?: "M83"
         Thread {
-            val out = File(getExternalFilesDir(null), "store-art").apply { deleteRecursively(); mkdirs() }
+            val out = File(getExternalFilesDir(null), intent.getStringExtra("dir") ?: "store-art").apply { deleteRecursively(); mkdirs() }
             val art = albumArt(600)
             val np = NowPlaying(
                 title = title, artist = artist, album = "Hurry Up, We're Dreaming", art = art,
@@ -40,7 +47,7 @@ class StoreArtExporter : Activity() {
             )
             val levels = FloatArray(16) { b -> (0.85f - b * 0.035f + 0.18f * sin(b * 1.7f)).coerceIn(0.12f, 0.95f) }
             val w = 540f * scale
-            val h = 300f * scale
+            val h = 540f * scale / intent.getFloatExtra("ar", 1.8f)
             val geoJson = StringBuilder("{")
             for (skin in SkinCatalog.all) {
                 runCatching {
