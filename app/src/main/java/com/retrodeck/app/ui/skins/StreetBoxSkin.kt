@@ -297,8 +297,27 @@ private fun sbWidgetSpeaker(w: Float, h: Float, i: Int): Pair<Offset, Float> {
     return (if (i == 0) Offset(h * 0.07f + spR, h / 2) else Offset(w - h * 0.07f - spR, h / 2)) to spR
 }
 
+/** Speaker centres and radius. Squarish cells put the display across the top and the speakers either side of the keys. */
+private fun sbSpeakers(w: Float, h: Float): Pair<List<Offset>, Float> =
+    if (w / h < 1.5f) {
+        val r = min(h * 0.14f, w * 0.16f)
+        val inset = h * 0.1f + r
+        listOf(Offset(inset, h * 0.8f), Offset(w - inset, h * 0.8f)) to r
+    } else {
+        val r = min(h * 0.34f, w * 0.12f)
+        listOf(Offset(h * 0.07f + r, h / 2), Offset(w - h * 0.07f - r, h / 2)) to r
+    }
+
 private fun sbWidgetGeo(w: Float, h: Float): WidgetGeometry {
-    val spR = min(h * 0.34f, w * 0.12f)
+    val (sp, spR) = sbSpeakers(w, h)
+    if (w / h < 1.5f) {
+        val m = h * 0.07f
+        val display = Rect(m + h * 0.03f, m + h * 0.03f, w - m - h * 0.03f, h * 0.39f)
+        val cl = display.left
+        val cr = display.right
+        val kw = (cr - cl - 8f) / 3
+        return WidgetGeometry(display, List(3) { i -> Rect(cl + i * (kw + 4f), h * 0.45f, cl + i * (kw + 4f) + kw, h * 0.62f) })
+    }
     val cl = spR * 2 + h * 0.14f
     val cr = w - spR * 2 - h * 0.14f
     val display = Rect(cl, h * 0.1f, cr, h * 0.52f)
@@ -312,8 +331,8 @@ private fun DrawScope.drawSbWidget(f: WidgetFrame) {
     val shell = rrect(Rect(Offset.Zero, size), size.height * 0.12f)
     plastic(shell, body, light = 0.1f, grain = 0.8f)
     drawPath(shell, Brush.linearGradient(listOf(ChromeHi, Color(0xFF6E747C), ChromeHi), Offset.Zero, Offset(size.width, size.height)), style = Stroke(4f))
-    val spR = min(size.height * 0.34f, size.width * 0.12f)
-    listOf(Offset(size.height * 0.07f + spR, size.height / 2), Offset(size.width - size.height * 0.07f - spR, size.height / 2)).forEach { c ->
+    val (speakers, spR) = sbSpeakers(size.width, size.height)
+    speakers.forEach { c ->
         drawCircle(Brush.sweepGradient(listOf(ChromeHi, Color(0xFF6E747C), Color.White, Color(0xFF6E747C), ChromeHi), c), spR * 1.06f, c)
         translate(c.x - spR, c.y - spR) { drawIntoLcd(Size(spR * 2, spR * 2)) { val k = f.clock(); drawWoofer(k.beat(), k.energy) } }
     }
