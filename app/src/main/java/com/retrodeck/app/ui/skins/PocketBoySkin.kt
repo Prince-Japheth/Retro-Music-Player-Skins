@@ -174,7 +174,7 @@ private fun PocketBoyDevice(env: SkinEnv) {
         val L = remember(w, h, env.form, safeTop, safeBottom) { pbLayout(this, env.form) }
         Canvas(Modifier.at(Rect(0f, 0f, w, h))) {
             plastic(rrect(Rect(Offset.Zero, size), 0f), body, light = 0.12f, grain = 0.5f, gloss = 0.08f)
-            drawBoyShell(L, body, dark, env.form is Form.Landscape, battery.value.percent <= 15)
+            drawBoyShell(L, body, dark, env.form is Form.Landscape, battery.value.percent <= 15, env.browser?.isOpen == true)
         }
         val b = env.browser
         val browsing = b?.isOpen == true
@@ -207,7 +207,8 @@ private fun PocketBoyDevice(env: SkinEnv) {
     }
 }
 
-private fun DrawScope.drawBoyShell(L: PbLayout, body: Color, dark: Boolean, landscape: Boolean, lowBattery: Boolean) {
+private fun DrawScope.drawBoyShell(L: PbLayout, body: Color, dark: Boolean, landscape: Boolean, lowBattery: Boolean, browsing: Boolean) {
+    val (up, down, left, right) = dpadLabels(browsing)
     val u = L.unit
     val ink = if (dark) Color(0xFF9DA6E0) else Navy
     // top ridge with the power switch groove
@@ -256,15 +257,15 @@ private fun DrawScope.drawBoyShell(L: PbLayout, body: Color, dark: Boolean, land
     }
     val ls = L.a.width * 0.24f
     text("A", L.a.center.x, L.a.bottom + ls * 1.2f, ls, ink, Faces.sansBlackItalic, Align.Center)
-    text("PLAY/PAUSE", L.a.center.x, L.a.bottom + ls * 2.1f, ls * 0.55f, ink, Faces.sansBold, Align.Center, spacing = 0.06f)
+    text(if (browsing) "OPEN" else "PLAY/PAUSE", L.a.center.x, L.a.bottom + ls * 2.1f, ls * 0.55f, ink, Faces.sansBold, Align.Center, spacing = 0.06f)
     text("B", L.b.center.x, L.b.bottom + ls * 1.2f, ls, ink, Faces.sansBlackItalic, Align.Center)
-    text("SHUFFLE", L.b.center.x, L.b.bottom + ls * 2.1f, ls * 0.55f, ink, Faces.sansBold, Align.Center, spacing = 0.06f)
+    text(if (browsing) "BACK" else "SHUFFLE", L.b.center.x, L.b.bottom + ls * 2.1f, ls * 0.55f, ink, Faces.sansBold, Align.Center, spacing = 0.06f)
     val d = L.dpad
     val dl = ls * 0.55f
-    text("VOL+", d.center.x, d.top - d.width * 0.075f, dl, ink, Faces.sansBold, Align.Center)
-    text("VOL–", d.center.x, d.bottom + d.width * 0.075f + dl, dl, ink, Faces.sansBold, Align.Center)
-    text("PREV", d.left + d.width / 6, d.bottom - d.height * 0.2f, dl, ink, Faces.sansBold, Align.Center)
-    text("NEXT", d.right - d.width / 6, d.bottom - d.height * 0.2f, dl, ink, Faces.sansBold, Align.Center)
+    text(up, d.center.x, d.top - d.width * 0.075f, dl, ink, Faces.sansBold, Align.Center)
+    text(down, d.center.x, d.bottom + d.width * 0.075f + dl, dl, ink, Faces.sansBold, Align.Center)
+    text(left, d.left + d.width / 6, d.bottom - d.height * 0.2f, dl, ink, Faces.sansBold, Align.Center)
+    text(right, d.right - d.width / 6, d.bottom - d.height * 0.2f, dl, ink, Faces.sansBold, Align.Center)
     // SELECT / START captions (rotated with the pills)
     val rot = if (L.angled) -25f else 0f
     listOf(L.select to "MENU", L.start to "REPEAT").forEach { (r, label) ->

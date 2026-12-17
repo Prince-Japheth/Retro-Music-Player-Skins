@@ -407,3 +407,7 @@ fun DeviceScope.LibraryTapZone(
 fun MusicAnchorAt(env: SkinEnv, rect: androidx.compose.ui.geometry.Rect, shape: SpotShape = SpotShape.RoundRect(0.25f)) {
     androidx.compose.runtime.LaunchedEffect(rect, shape) { env.onMusicAnchor(CoachTarget(rect, shape)) }
 }
+
+/** What a handheld's printed D-pad labels say: music controls normally, menu moves while the music menu is open (up, down, left, right). A and B read OPEN and BACK then too. */
+fun dpadLabels(browsing: Boolean): List<String> =
+    if (browsing) listOf("UP", "DOWN", "BACK", "OPEN") else listOf("VOL+", "VOL–", "PREV", "NEXT")

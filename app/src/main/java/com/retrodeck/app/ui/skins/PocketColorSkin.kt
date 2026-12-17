@@ -251,7 +251,7 @@ private fun PocketColorDevice(env: SkinEnv) {
             plastic(rrect(Rect(Offset.Zero, size), 0f), body, light = 0.14f, grain = 0.45f, gloss = 0.12f)
             // a soft parting-line seam around the face
             drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.18f), Color.Transparent), 0f, size.height * 0.02f))
-            drawShellPrint(L, body, landscape)
+            drawShellPrint(L, body, landscape, env.browser?.isOpen == true)
             drawBezel(L, np.isPlaying, battery.value.percent <= 15, isBlossom(body))
             speakerHoles(L.speaker, L.speaker.width / 6.2f, L.speaker.width / 26f, body, diagonal = true)
         }
@@ -297,42 +297,44 @@ private fun PocketColorDevice(env: SkinEnv) {
     }
 }
 
-private fun DrawScope.drawShellPrint(L: PcLayout, body: Color, landscape: Boolean) {
-    if (isBlossom(body)) return drawBlossomPrint(L, landscape)
+private fun DrawScope.drawShellPrint(L: PcLayout, body: Color, landscape: Boolean, browsing: Boolean) {
+    if (isBlossom(body)) return drawBlossomPrint(L, landscape, browsing)
+    val (up, down, left, right) = dpadLabels(browsing)
     val ink = body.darken(0.5f).copy(alpha = 0.9f)
     val ls = L.labelSize
     text("COLOR", L.select.center.x, L.select.bottom + ls * 1.25f, ls, ink, Faces.sansBold, Align.Center, spacing = 0.1f, emboss = 1f)
     text("REPEAT", L.start.center.x, L.start.bottom + ls * 1.25f, ls, ink, Faces.sansBold, Align.Center, spacing = 0.1f, emboss = 1f)
     text("MENU", L.menu.center.x, L.menu.bottom + ls * 1.25f, ls, ink, Faces.sansBold, Align.Center, spacing = 0.1f, emboss = 1f)
     text("A", L.a.center.x + L.a.width * 0.42f, L.a.bottom + ls * 0.2f, ls * 1.5f, ink, Faces.sansBlack, Align.Center, emboss = 1f)
-    text("PLAY/PAUSE", L.a.center.x, L.a.top - ls * 0.35f, ls * 0.9f, ink, Faces.sansBold, Align.Center, spacing = 0.06f, emboss = 1f)
+    text(if (browsing) "OPEN" else "PLAY/PAUSE", L.a.center.x, L.a.top - ls * 0.35f, ls * 0.9f, ink, Faces.sansBold, Align.Center, spacing = 0.06f, emboss = 1f)
     text("B", L.b.center.x + L.b.width * 0.42f, L.b.bottom + ls * 0.2f, ls * 1.5f, ink, Faces.sansBlack, Align.Center, emboss = 1f)
-    text("SHUFFLE", L.b.center.x, L.b.bottom + ls * 1.5f, ls * 0.9f, ink, Faces.sansBold, Align.Center, spacing = 0.06f, emboss = 1f)
+    text(if (browsing) "BACK" else "SHUFFLE", L.b.center.x, L.b.bottom + ls * 1.5f, ls * 0.9f, ink, Faces.sansBold, Align.Center, spacing = 0.06f, emboss = 1f)
     // what the D-pad arms do now
     val d = L.dpad
     val dl = ls * 0.85f
-    text("VOL+", d.center.x, d.top - d.width * 0.075f, dl, ink, Faces.sansBold, Align.Center, emboss = 1f)
-    text("VOL–", d.center.x, d.bottom + d.width * 0.075f + dl, dl, ink, Faces.sansBold, Align.Center, emboss = 1f)
-    text("PREV", d.left + d.width / 6, d.bottom - d.height * 0.2f, dl, ink, Faces.sansBold, Align.Center, emboss = 1f)
-    text("NEXT", d.right - d.width / 6, d.bottom - d.height * 0.2f, dl, ink, Faces.sansBold, Align.Center, emboss = 1f)
+    text(up, d.center.x, d.top - d.width * 0.075f, dl, ink, Faces.sansBold, Align.Center, emboss = 1f)
+    text(down, d.center.x, d.bottom + d.width * 0.075f + dl, dl, ink, Faces.sansBold, Align.Center, emboss = 1f)
+    text(left, d.left + d.width / 6, d.bottom - d.height * 0.2f, dl, ink, Faces.sansBold, Align.Center, emboss = 1f)
+    text(right, d.right - d.width / 6, d.bottom - d.height * 0.2f, dl, ink, Faces.sansBold, Align.Center, emboss = 1f)
     if (!landscape) text("RETRODECK", L.brand.x, L.brand.y, ls * 1.1f, ink.copy(alpha = 0.55f), Faces.sansBlackItalic, Align.Center, spacing = 0.15f, emboss = 1.2f)
     // fine raised ridge around the D-pad well, like the molded shell has
     drawCircle(Color.White.copy(alpha = 0.06f), L.dpad.width * 0.62f, L.dpad.center, style = androidx.compose.ui.graphics.drawscope.Stroke(2f))
 }
 
-private fun DrawScope.drawBlossomPrint(L: PcLayout, landscape: Boolean) {
+private fun DrawScope.drawBlossomPrint(L: PcLayout, landscape: Boolean, browsing: Boolean) {
+    val (up, down, left, right) = dpadLabels(browsing)
     val ls = L.labelSize
     whiteMark("COLOR", L.select.center.x, L.select.bottom + ls * 1.25f, ls, Faces.sansBold, Align.Center, 0.1f)
     whiteMark("REPEAT", L.start.center.x, L.start.bottom + ls * 1.25f, ls, Faces.sansBold, Align.Center, 0.1f)
     whiteMark("MENU", L.menu.center.x, L.menu.bottom + ls * 1.25f, ls, Faces.sansBold, Align.Center, 0.1f)
-    whiteMark("PLAY/PAUSE", L.a.center.x, L.a.top - ls * 0.35f, ls * 0.9f, Faces.sansBold, Align.Center, 0.06f)
-    whiteMark("SHUFFLE", L.b.center.x, L.b.bottom + ls * 1.5f, ls * 0.9f, Faces.sansBold, Align.Center, 0.06f)
+    whiteMark(if (browsing) "OPEN" else "PLAY/PAUSE", L.a.center.x, L.a.top - ls * 0.35f, ls * 0.9f, Faces.sansBold, Align.Center, 0.06f)
+    whiteMark(if (browsing) "BACK" else "SHUFFLE", L.b.center.x, L.b.bottom + ls * 1.5f, ls * 0.9f, Faces.sansBold, Align.Center, 0.06f)
     val d = L.dpad
     val dl = ls * 0.85f
-    whiteMark("VOL+", d.center.x, d.top - d.width * 0.075f, dl, Faces.sansBold, Align.Center)
-    whiteMark("VOL–", d.center.x, d.bottom + d.width * 0.075f + dl, dl, Faces.sansBold, Align.Center)
-    whiteMark("PREV", d.left + d.width / 6, d.bottom - d.height * 0.2f, dl, Faces.sansBold, Align.Center)
-    whiteMark("NEXT", d.right - d.width / 6, d.bottom - d.height * 0.2f, dl, Faces.sansBold, Align.Center)
+    whiteMark(up, d.center.x, d.top - d.width * 0.075f, dl, Faces.sansBold, Align.Center)
+    whiteMark(down, d.center.x, d.bottom + d.width * 0.075f + dl, dl, Faces.sansBold, Align.Center)
+    whiteMark(left, d.left + d.width / 6, d.bottom - d.height * 0.2f, dl, Faces.sansBold, Align.Center)
+    whiteMark(right, d.right - d.width / 6, d.bottom - d.height * 0.2f, dl, Faces.sansBold, Align.Center)
     if (!landscape) whiteMark("RETRODECK", L.brand.x, L.brand.y, ls * 1.1f, Faces.sansBlackItalic, Align.Center, 0.15f)
 }
 
