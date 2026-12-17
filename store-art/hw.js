@@ -40,9 +40,20 @@ function phone3d(content, o = {}) {
   return `<div class="obj" style="left:${o.x || 0}px;top:${o.y || 0}px;width:${w}px;height:${h}px;transform:${o.tilt || 'none'};${o.style || ''}">
     ${o.shadow === false ? '' : shadowEl(w, h, d, o)}
     ${layers}${btn(20, 7)}${btn(30, 12)}
-    <div class="face phone-face" style="--w:${w}px;border-radius:${r}px"><div class="scr">${content}<div class="glare"></div></div></div>
+    <div class="face phone-face" style="--w:${w}px;border-radius:${r}px"><div class="scr">${content}<div class="glare"></div></div>${o.face ? o.face(widgetRect(w, h, o.wy ?? 26)) : ''}</div>
     ${pop}
   </div>`;
+}
+
+/** Where homeScreen() puts its widget, in phone-face pixels. */
+function widgetRect(w, h, wy) {
+  const bez = w * .024, sw = w - 2 * bez, sh = h - 2 * bez, ww = sw * .93;
+  return { x: bez + sw * .035, y: bez + sh * wy / 100, w: ww, h: ww * W_AR };
+}
+
+/** A widget as a flat card (2D only: widgets stay flat, phones are the 3D hardware). */
+function card(id, o = {}) {
+  return `<div class="wcard" style="width:${o.w || 500}px;left:${o.x || 0}px;top:${o.y || 0}px;transform:rotate(${o.rot || 0}deg);z-index:6;${o.style || ''}"><img src="assets/widgets/widget_${id}.webp"></div>`;
 }
 
 const shot = name => `<img src="assets/screens/skin_${name}.webp" style="width:100%;height:100%;object-fit:cover">`;
@@ -53,13 +64,13 @@ function shadowEl(w, h, d, o) {
 }
 
 /** Android home screen with one widget, for inside phone3d. */
-function homeScreen(id, wy = 26, wpx = 520) {
+function homeScreen(id, wy = 26, wpx = 520, clock = true) {
   const apps = [['#ff7a59', '50%', 'Camera'], ['#4f7cff', '22%', 'Messages'], ['#2fbf8f', '50% 50% 50% 0', 'Maps'], ['#ffb52e', '12%', 'Notes'],
     ['#9b6bff', '50%', 'Photos'], ['#ff5c8a', '50% 0', 'Music'], ['#26b5d9', '22%', 'Mail'], ['#5b5f6b', '50%', 'Settings']];
   return `<div class="home" style="--w:${wpx}px">
       <div class="wall"><div class="sun"></div><div class="grid"></div></div>
       <div class="status"><span>12:30</span><span class="dots"><i style="width:.62em;border-radius:50%"></i><i></i></span></div>
-      <div class="clock"><div class="t">12:30</div><div class="d">Thursday, Dec 17</div></div>
+      ${clock ? '<div class="clock"><div class="t">12:30</div><div class="d">Thursday, Dec 17</div></div>' : ''}
       ${id ? `<div class="hwidget" style="top:${wy}%"><img src="assets/widgets/widget_${id}.webp"></div>`
            : `<div class="hslot" style="top:${wy}%"></div>`}
       <div class="apps" style="bottom:16%">${apps.map(([c, g, n]) => `<div class="app"><i style="background:${c};--gr:${g}"></i>${n}</div>`).join('')}</div>
@@ -72,7 +83,8 @@ function build() {
   document.querySelectorAll('[data-build]').forEach(el => {
     const o = JSON.parse(el.dataset.build);
     let html;
-    if (o.gadget) html = gadget(o.gadget, o);
+    if (o.card) html = card(o.card, o);
+    else if (o.gadget) html = gadget(o.gadget, o);
     else {
       const content = o.home !== undefined ? homeScreen(o.home, o.wy ?? 26, o.w) : shot(o.screen);
       html = phone3d(content, o);
