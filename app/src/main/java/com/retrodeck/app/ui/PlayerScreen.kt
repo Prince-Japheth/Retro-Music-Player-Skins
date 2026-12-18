@@ -158,7 +158,7 @@ fun PlayerScreen(
             override fun toggleShuffle() = PlayerRepository.toggleShuffle()
             override fun cycleRepeat() = PlayerRepository.cycleRepeat()
             override fun toggleRawArt() = SkinPrefs.toggleFlag("raw_" + SkinPrefs.skinId.value)
-            override fun openLibrary() { libraryOpen = true }
+            override fun openLibrary() { libraryOpen = true; SkinPrefs.setFlag("lib_opened", true) }
             override fun nextVariant() {
                 val s = SkinCatalog.byId(SkinPrefs.skinId.value)
                 val cur = SkinPrefs.variantOf(s.id)

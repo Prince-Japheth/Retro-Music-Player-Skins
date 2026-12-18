@@ -8,6 +8,8 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -400,6 +402,64 @@ fun DeviceScope.LibraryTapZone(
             }
         },
     )
+    MusicBadge(env, rect)
+}
+
+/**
+ * A "MY MUSIC" tag that is always on screenless devices, hanging from the bottom edge of the part that
+ * opens your songs, so nobody has to guess where the library is. It breathes until the library is first
+ * opened, then sits still.
+ */
+@Composable
+private fun DeviceScope.MusicBadge(env: SkinEnv, zone: androidx.compose.ui.geometry.Rect) {
+    val label = androidx.compose.ui.res.stringResource(com.retrodeck.app.R.string.music_badge)
+    val flags by com.retrodeck.app.SkinPrefs.flags.collectAsState()
+    val fresh = "lib_opened" !in flags
+    val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "badge")
+    val wave = t.animateFloat(
+        0f, 1f,
+        androidx.compose.animation.core.infiniteRepeatable(
+            androidx.compose.animation.core.tween(1100),
+            androidx.compose.animation.core.RepeatMode.Reverse,
+        ),
+        label = "badge",
+    )
+    val size = dp(10.5f)
+    val bh = dp(22f)
+    val bw = measureText(label, size, Faces.sansBlack, 0.1f) + dp(22f)
+    val r = androidx.compose.ui.geometry.Rect(
+        zone.center.x - bw / 2f, zone.bottom - bh * 0.5f, zone.center.x + bw / 2f, zone.bottom + bh * 0.5f,
+    )
+    val view = LocalView.current
+    androidx.compose.foundation.Canvas(
+        Modifier.at(r.inflate(dp(6f))).pointerInput(env.actions) {
+            detectTapGestures {
+                com.retrodeck.app.ui.render.TactileEngine.playPress(view)
+                env.actions.openLibrary()
+            }
+        },
+    ) {
+        val pulse = if (fresh) wave.value else 0f
+        val pad = dp(6f)
+        val body = androidx.compose.ui.geometry.Rect(pad, pad, pad + bw, pad + bh)
+        val corner = androidx.compose.ui.geometry.CornerRadius(bh / 2f)
+        // a soft halo while it is still new
+        if (pulse > 0f) {
+            val grow = dp(5f) * pulse
+            drawRoundRect(
+                Color(0xFFFF5A36).copy(alpha = 0.45f * (1f - pulse)),
+                Offset(body.left - grow, body.top - grow), Size(body.width + grow * 2, body.height + grow * 2),
+                androidx.compose.ui.geometry.CornerRadius(bh / 2f + grow),
+            )
+        }
+        drawRoundRect(Color.Black.copy(alpha = 0.35f), body.topLeft + Offset(0f, dp(1.5f)), body.size, corner)
+        drawRoundRect(Color(0xFFFF5A36), body.topLeft, body.size, corner)
+        drawRoundRect(
+            Color.White.copy(alpha = 0.25f), body.topLeft, body.size, corner,
+            style = androidx.compose.ui.graphics.drawscope.Stroke(dp(1f)),
+        )
+        text(label, body.center.x, body.center.y + size * 0.36f, size, Color.White, Faces.sansBlack, Align.Center, spacing = 0.1f)
+    }
 }
 
 /** Tells the host where this device's "your music" control is (a one-time pointer shows it). */

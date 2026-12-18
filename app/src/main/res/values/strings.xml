@@ -19,6 +19,7 @@
 
     <!-- First-visit hints -->
     <string name="hint_menu">Your music, themes, colors &amp; home-screen widget live here.</string>
+    <string name="music_badge">♫ MY MUSIC</string>
     <string name="hint_music">Tap here to browse and play the songs on your phone.</string>
     <string name="hint_art">Tap the cover to switch between device style and full-color art.</string>
     <string name="got_it">Got it</string>
