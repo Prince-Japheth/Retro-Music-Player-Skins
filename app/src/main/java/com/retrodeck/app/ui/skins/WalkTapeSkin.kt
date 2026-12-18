@@ -144,7 +144,7 @@ private fun WalkTapeDevice(env: SkinEnv) {
         Canvas(Modifier.at(L.counter)) { drawCounter((pos / 1000) % 1000, (pos % 1000) / 1000f) }
         val labels = listOf("◀◀" to "REW", "▶" to "PLAY", "▶▶" to "FF", "■" to "STOP")
         ArtTapZone(env, SpotShape.RoundRect(0.08f)) { cassetteArtRect(L.tape) }
-        LibraryTapZone(env, L.counter)
+        LibraryTapZone(env, L.counter, caption = Rect(L.counter.left, L.counter.bottom, L.counter.left + L.u * 0.22f, L.counter.bottom + L.u * 0.05f))
         KeyControl({ env.actions.previous() }, Modifier.at(L.keys[0]), Chrome, labels[0].first, caption = labels[0].second)
         KeyControl({ env.actions.playPause() }, Modifier.at(L.keys[1]), Orange, labels[1].first, latched = np.isPlaying, caption = labels[1].second)
         KeyControl({ env.actions.next() }, Modifier.at(L.keys[2]), Chrome, labels[2].first, caption = labels[2].second)
@@ -172,7 +172,7 @@ private fun DrawScope.drawWtShell(L: WtLayout, body: Color) {
     val cw = rrect(L.counter.inflate(u * 0.008f), u * 0.01f)
     drawPath(cw, Color(0xFF111114))
     innerShadow(cw, Color.Black, blur = u * 0.01f, dy = u * 0.006f)
-    text("COUNTER", L.counter.left, L.counter.bottom + u * 0.035f, u * 0.022f, Chrome.copy(alpha = 0.85f), Faces.sansBold, spacing = 0.15f)
+    text("♫ MY MUSIC", L.counter.left, L.counter.bottom + u * 0.035f, u * 0.022f, Chrome.copy(alpha = 0.85f), Faces.sansBold, spacing = 0.15f)
     // key bed: recessed channel the keys sit in
     val kb = Rect(L.keys.first().left, L.keys.first().top, L.keys.last().right, L.keys.last().bottom).inflate(u * 0.018f)
     val bed = rrect(kb, u * 0.02f)

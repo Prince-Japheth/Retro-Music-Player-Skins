@@ -129,7 +129,7 @@ private fun SpinDiscDevice(env: SkinEnv) {
         ArtTapZone(env, SpotShape.Oval) { L.window }
         MenuAnchor(env, L.latch, SpotShape.RoundRect(0.25f))
         Canvas(Modifier.at(L.lcd)) { drawSdLcd(np, pos, hold, battery.value, time.value) }
-        LibraryTapZone(env, L.lcd)
+        LibraryTapZone(env, L.lcd, caption = Rect(L.lcd.center.x - L.u * 0.14f, L.lcd.bottom + L.u * 0.015f, L.lcd.center.x + L.u * 0.14f, L.lcd.bottom + L.u * 0.065f))
         val glyphs = listOf("⏮", "■", if (np.isPlaying) "❚❚" else "▶", "⏭")
         val acts = listOf<() -> Unit>({ env.actions.previous() }, { env.actions.stop() }, { env.actions.playPause() }, { env.actions.next() })
         L.keys.forEachIndexed { i, r ->
@@ -186,6 +186,7 @@ private fun DrawScope.drawSdBody(L: SdLayout, body: Color) {
     // key captions
     val labels = listOf("SKIP", "STOP", "PLAY/PAUSE", "SKIP")
     L.keys.forEachIndexed { i, r -> text(labels[i], r.center.x, r.bottom + u * 0.03f, u * 0.022f, ink, Faces.sansBold, Align.Center, spacing = 0.1f) }
+    text("♫ MY MUSIC", L.lcd.center.x, L.lcd.bottom + u * 0.05f, u * 0.024f, ink, Faces.sansBold, Align.Center, spacing = 0.15f)
     text("HOLD", L.hold.center.x, L.hold.bottom + u * 0.035f, u * 0.024f, ink, Faces.sansBold, Align.Center, spacing = 0.15f)
     text("VOLUME", (L.volDn.center.x + L.volUp.center.x) / 2, L.volDn.bottom + u * 0.035f, u * 0.024f, ink, Faces.sansBold, Align.Center, spacing = 0.15f)
     text("PLAY MODE", L.shuffle.center.x, L.shuffle.bottom + u * 0.035f, u * 0.02f, ink, Faces.sansBold, Align.Center, spacing = 0.05f)

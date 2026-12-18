@@ -259,8 +259,18 @@ fun DrawScope.drawVfd(np: NowPlaying, pos: Long, clock: MusicClock?, timeMs: Lon
         val sW = PixelFont.width(state, sp)
         drawPixelText(state, Offset(left, y), sp, Vfd)
         drawPixelText(t, Offset(right - tW, y), sp, Vfd)
-        if (modes.isNotEmpty()) {
-            val mW = PixelFont.width(modes, sp)
+        val mW0 = if (modes.isNotEmpty()) PixelFont.width(modes, sp) else 0f
+        if (!narrow) {
+            // printed legend: the display opens your music
+            val legend = "MY MUSIC"
+            val ls = sp * 0.6f
+            val lW = PixelFont.width(legend, ls)
+            val free0 = left + sW + sp * 2 + (if (mW0 > 0f) mW0 + sp * 2 else 0f)
+            val free1 = right - tW - sp * 2
+            if (free1 - free0 >= lW) drawPixelText(legend, Offset((free0 + free1) / 2 - lW / 2, y + (sp - ls) * 3.5f), ls, Vfd.copy(alpha = 0.6f))
+            if (mW0 > 0f) drawPixelText(modes, Offset(left + sW + sp * 3, y), sp, Color(0xFFFFB13B))
+        } else if (modes.isNotEmpty()) {
+            val mW = mW0
             // centered in the free space between the state and the time
             val free0 = left + sW + sp * 3
             val free1 = right - tW - sp * 3

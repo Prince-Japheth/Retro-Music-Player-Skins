@@ -134,7 +134,12 @@ private fun DailySpinDevice(env: SkinEnv) {
         if (printLyrics && np.hasTrack) Canvas(Modifier.at(Rect(0f, 0f, w, h))) { drawLyrics(geo, lyrics, np, pos, L.u, if (lyricsLoading) time.value else 0L) }
         ArtTapZone(env, SpotShape.RoundRect(0.02f)) { geo.photo }
         // the masthead opens the record library
-        LibraryTapZone(env, Rect(L.page.left, L.page.top, L.page.right, L.page.top + L.u * (if (L.landscape) 0.13f else 0.15f)))
+        val mastBottom = L.page.top + L.u * (if (L.landscape) 0.13f else 0.15f)
+        LibraryTapZone(
+            env, Rect(L.page.left, L.page.top, L.page.right, mastBottom),
+            // "♫ MY MUSIC" in the dateline's price slot
+            caption = Rect(L.page.right - L.u * 0.25f, mastBottom, L.page.right, mastBottom + 8f + L.u * 0.045f),
+        )
         Canvas(Modifier.at(L.progress)) { drawReadingTime(np, pos) }
         val labels = listOf("PREVIOUS\nEDITION", if (np.isPlaying) "STOP THE\nPRESSES!" else "START THE\nPRESSES!", "NEXT\nEDITION")
         val acts = listOf<() -> Unit>({ env.actions.previous() }, { env.actions.playPause() }, { env.actions.next() })
@@ -279,7 +284,7 @@ private fun DrawScope.drawFrontPage(
     val es = u * 0.022f
     text("VOL. XXVI · No. ${np.trackSerial}", p.left, y + es * 1.2f, es, Ink, Faces.serif)
     text(date, p.center.x, y + es * 1.2f, es, Ink, Faces.serif, Align.Center)
-    text("FIVE CENTS", p.right, y + es * 1.2f, es, Ink, Faces.serif, Align.Right)
+    text("♫ MY MUSIC", p.right, y + es * 1.2f, es, Ink, Faces.serif, Align.Right)
     y += es * 1.7f
     rule(p.left, p.right, y, 1f); y += 3f; rule(p.left, p.right, y, 3f); y += u * 0.02f
 

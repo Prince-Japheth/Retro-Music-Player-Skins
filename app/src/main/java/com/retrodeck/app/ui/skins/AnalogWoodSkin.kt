@@ -137,7 +137,7 @@ private fun AnalogWoodDevice(env: SkinEnv) {
     DeviceBox {
         val L = remember(w, h, env.form, safeTop, safeBottom) { awLayout(this, env.form) }
         Canvas(Modifier.at(Rect(0f, 0f, w, h))) { drawAwBody(L, fin, np) }
-        Canvas(Modifier.at(L.dial)) { drawDial(np, pos, fin, time.value, env.rawArt) }
+        Canvas(Modifier.at(L.dial)) { drawDial(np, pos, fin, time.value, env.rawArt, musicLegend = true) }
         ArtTapZone(env, SpotShape.Oval, hitRect = { L.dial }) {
             val side = L.dial.height * 0.9f
             Rect(Offset(L.dial.left + L.dial.width * 0.6f, L.dial.center.y), side / 2f)
@@ -229,7 +229,7 @@ private fun DrawScope.drawWood(r: Rect) {
 }
 
 /** Backlit tuning dial: the needle sweeps the FM scale as the song plays; RDS-style text strip below. */
-private fun DrawScope.drawDial(np: NowPlaying, pos: Long, fin: AwFinish, timeMs: Long, raw: Boolean = false) {
+private fun DrawScope.drawDial(np: NowPlaying, pos: Long, fin: AwFinish, timeMs: Long, raw: Boolean = false, musicLegend: Boolean = false) {
     drawRect(Brush.verticalGradient(listOf(Color(0xFF05080A), Color(0xFF0A1418), Color(0xFF05080A))))
     val glowC = fin.dial
     drawRect(Brush.verticalGradient(listOf(Color.Transparent, glowC.copy(alpha = 0.10f), Color.Transparent), 0f, size.height * 0.6f))
@@ -278,6 +278,7 @@ private fun DrawScope.drawDial(np: NowPlaying, pos: Long, fin: AwFinish, timeMs:
     val nx = l + (r - l) * p
     drawLine(Color(0xFFFF5A1F).copy(alpha = 0.35f), Offset(nx, size.height * 0.05f), Offset(nx, size.height * 0.62f), 10f)
     drawLine(Color(0xFFFF6A2B), Offset(nx, size.height * 0.05f), Offset(nx, size.height * 0.62f), 3f)
+    if (musicLegend) text("♫ MY MUSIC", size.width * 0.04f, size.height * 0.1f, size.height * 0.075f, glowC.copy(alpha = 0.7f), Faces.sansBold, spacing = 0.15f)
     // "STEREO" lamp
     val lamp = Offset(size.width * 0.9f, size.height * 0.07f)
     if (np.isPlaying) glow(lamp, size.height * 0.08f, Color(0xFFFF4A3A))

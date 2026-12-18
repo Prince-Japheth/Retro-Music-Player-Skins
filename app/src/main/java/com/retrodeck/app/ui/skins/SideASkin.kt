@@ -248,7 +248,7 @@ private fun SideADevice(env: SkinEnv) {
                     }
                 }
                 // the cassette window opens your music; the printed cover on it flips the art (below, on top)
-                LibraryTapZone(env, G.window, onScreen = toScreen(G.window))
+                LibraryTapZone(env, G.window, onScreen = toScreen(G.window), caption = Rect(G.window.right - G.bw * 0.22f, G.specY - G.bw * 0.035f, G.window.right, G.specY + G.bw * 0.012f))
                 // tap the printed cover to flip between label print and the original image
                 val view = LocalView.current
                 Box(Modifier.at(G.art).pointerInput(env.actions) {
@@ -393,7 +393,7 @@ private fun DrawScope.drawSaBody(G: SaGeo, look: SaLook, playing: Boolean) {
     drawPath(well, Color(0xFF0B0B0D))
     // under-window spec line
     text("NORMAL · CrO2 · METAL", G.window.left + bw * 0.01f, G.specY, bw * 0.022f, inkL.copy(alpha = 0.8f), Faces.sansBold, spacing = 0.16f)
-    text("AUTO STOP", G.window.right - bw * 0.01f, G.specY, bw * 0.022f, inkL.copy(alpha = 0.8f), Faces.sansBold, Align.Right, spacing = 0.16f)
+    text(if (G.compact) "AUTO STOP" else "♫ MY MUSIC", G.window.right - bw * 0.01f, G.specY, bw * 0.022f, inkL.copy(alpha = 0.8f), Faces.sansBold, Align.Right, spacing = 0.16f)
     text("⏏ PUSH OPEN", G.window.left + bw * 0.01f, G.specY + 0.035f * G.n, bw * 0.019f, inkL.copy(alpha = 0.6f), Faces.sansBold, spacing = 0.16f)
 
     // ---- chrome divider strip with a chamfered top
