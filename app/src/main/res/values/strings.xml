@@ -95,4 +95,9 @@
     <string name="sort_oldest">oldest</string>
     <string name="unknown_artist">Unknown artist</string>
     <string name="untitled">Untitled</string>
+    <string name="cover_widget_label">Cover screen player</string>
+    <string name="cover_widget_description">The same retro player, sized for the outer screen of a flip phone.</string>
+    <string name="menu_turn_widget">Rotate widget</string>
+    <string name="menu_turn_widget_on">Widget rotated ✓</string>
+    <string name="menu_rate">Rate ★</string>
 </resources>

@@ -70,6 +70,7 @@ dependencies {
     implementation("androidx.window:window:1.3.0")
     implementation("androidx.glance:glance-appwidget:1.1.1")
     implementation("androidx.media:media:1.7.0")
+    implementation("com.google.android.play:review-ktx:2.0.2")
     // the built-in player for songs stored on the phone
     implementation("androidx.media3:media3-exoplayer:1.5.1")
     implementation("androidx.media3:media3-session:1.5.1")

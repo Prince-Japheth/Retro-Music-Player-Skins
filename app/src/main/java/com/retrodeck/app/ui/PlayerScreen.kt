@@ -186,6 +186,16 @@ fun PlayerScreen(
         }
     }
 
+    // A friendly nudge to rate, shown rarely and only once the person has used the app for real
+    val activity = context as? android.app.Activity
+    LaunchedEffect(np.hasTrack) {
+        RateApp.noteUse(context, np.hasTrack)
+        if (activity != null && np.hasTrack && RateApp.shouldPrompt(context)) {
+            kotlinx.coroutines.delay(25_000)
+            if (PlayerRepository.state.value.isPlaying && !pickerOpen && !libraryOpen) RateApp.askInApp(activity)
+        }
+    }
+
     // First-run flow: notification access → visualizer permission → this skin's tips.
     when {
         pickerOpen || libraryOpen -> Unit
@@ -536,6 +546,10 @@ private fun SkinPicker(
                 if (!accessGranted) Chip(stringResource(R.string.menu_connect_music), highlight = true, onClick = onGrantAccess)
                 Chip(stringResource(R.string.menu_my_music), onClick = onOpenLibrary)
                 if (onAddWidget != null) Chip(stringResource(R.string.menu_home_widget), onClick = onAddWidget)
+                val turnKey = com.retrodeck.app.widget.WidgetTurn.flag(current)
+                val turnOn = turnKey in flags
+                Chip(if (turnOn) stringResource(R.string.menu_turn_widget_on) else stringResource(R.string.menu_turn_widget)) { SkinPrefs.setFlag(turnKey, !turnOn) }
+                if (!RateApp.rated(context)) Chip(stringResource(R.string.menu_rate)) { RateApp.openStore(context); onDismiss() }
                 Chip(stringResource(R.string.menu_tips), onClick = onShowTips)
                 val sfxOn = "sfx_off" !in flags
                 val hapticsOn = "haptics_off" !in flags
