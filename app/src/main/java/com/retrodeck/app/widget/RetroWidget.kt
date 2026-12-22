@@ -37,6 +37,7 @@ import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.provideContent
+import androidx.glance.appwidget.updateAll
 import androidx.glance.layout.Box
 import androidx.glance.layout.ContentScale
 import androidx.glance.layout.fillMaxSize
@@ -55,7 +56,7 @@ import com.retrodeck.app.ui.skins.WidgetFrame
  * so the device is painted into a bitmap with the same renderer the app uses, and invisible tap
  * targets are laid exactly over its buttons.
  */
-class RetroWidget : GlanceAppWidget(errorUiLayout = R.layout.widget_preview) {
+open class RetroWidget : GlanceAppWidget(errorUiLayout = R.layout.widget_preview) {
 
     // Exact: the bitmap and its tap targets must be laid out at the widget's real size, or they drift apart.
     override val sizeMode = SizeMode.Exact
@@ -86,12 +87,17 @@ class RetroWidget : GlanceAppWidget(errorUiLayout = R.layout.widget_preview) {
         val pxPerDp = minOf(density, 800f / safeW, 420f / safeH).coerceAtLeast(0.5f)
         val w = (safeW * pxPerDp).coerceAtLeast(64f)
         val h = (safeH * pxPerDp).coerceAtLeast(64f)
-        val geo = skin.widgetLayout(w, h)
+        // "Rotate widget": lay the device out sideways and turn it, so it fills a tall widget
+        val turned = WidgetTurn.applies(skin.id, flags, w, h)
+        val lw = if (turned) h else w
+        val lh = if (turned) w else h
+        val layoutGeo = skin.widgetLayout(lw, lh)
+        val geo = if (turned) WidgetTurn.geometry(layoutGeo, lh) else layoutGeo
         val battery by BatteryMonitor.state.collectAsState()
-        val base = WidgetFrame(np, variant, np.art, geo, battery = battery, custom = custom, rawArt = "raw_${skin.id}" in flags)
-        val bmp = runCatching { render(skin, base, w, h) }.getOrElse { ImageBitmap(1, 1).asAndroidBitmap() }
+        val base = WidgetFrame(np, variant, np.art, layoutGeo, battery = battery, custom = custom, rawArt = "raw_${skin.id}" in flags)
+        val bmp = runCatching { render(skin, base, w, h, turned) }.getOrElse { ImageBitmap(1, 1).asAndroidBitmap() }
         val anims = if (np.isPlaying) listOfNotNull(skin.widgetAnim) + skin.widgetExtraAnims else emptyList()
-        val loops = runCatching { renderFrames(context, skin, base, anims, w, h) }.getOrDefault(emptyList())
+        val loops = runCatching { renderFrames(context, skin, base, anims, w, h, turned) }.getOrDefault(emptyList())
 
         Box(GlanceModifier.fillMaxSize().clickable(actionStartActivity<MainActivity>())) {
             Image(ImageProvider(bmp), describe(np, skin), GlanceModifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
@@ -132,12 +138,16 @@ class RetroWidget : GlanceAppWidget(errorUiLayout = R.layout.widget_preview) {
      * Frames carry the real audio levels captured over the last moments, so meters and woofers
      * replay the actual music. All loops share one memory budget (scaled down together if needed).
      */
-    private fun renderFrames(context: Context, skin: Skin, base: WidgetFrame, anims: List<WidgetAnim>, w: Float, h: Float): List<Pair<Rect, List<Bitmap>>> {
+    private fun renderFrames(context: Context, skin: Skin, base: WidgetFrame, anims: List<WidgetAnim>, w: Float, h: Float, turned: Boolean = false): List<Pair<Rect, List<Bitmap>>> {
         if (anims.isEmpty()) return emptyList()
-        val regions = anims.map { a ->
-            val r = a.region(base.geo, w, h).intersect(Rect(0f, 0f, w, h))
+        // the device is laid out at lw x lh; when turned, w x h is the tall widget it ends up on
+        val lw = if (turned) h else w
+        val lh = if (turned) w else h
+        val layoutRegions = anims.map { a ->
+            val r = a.region(base.geo, lw, lh).intersect(Rect(0f, 0f, lw, lh))
             Rect(r.left.toInt().toFloat(), r.top.toInt().toFloat(), r.right.toInt().toFloat(), r.bottom.toInt().toFloat())
         }
+        val regions = if (turned) layoutRegions.map { WidgetTurn.rect(it, lh) } else layoutRegions
         val dm = context.resources.displayMetrics
         // System cap is screen-size x 4 bytes x 1.5. Glance sends the widget for portrait *and* landscape,
         // so keep each orientation well under half of it.
@@ -168,8 +178,12 @@ class RetroWidget : GlanceAppWidget(errorUiLayout = R.layout.widget_preview) {
                     custom = base.custom, levels = lv, beatIndex = beats, phase = k.toFloat() / n, rawArt = base.rawArt,
                 )
                 val img = ImageBitmap(fw, fh)
-                CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(img), Size(w, h)) {
-                    scale(scale, scale, Offset.Zero) { translate(-region.left, -region.top) { skin.widget(this, f) } }
+                CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(img), Size(lw, lh)) {
+                    scale(scale, scale, Offset.Zero) {
+                        translate(-region.left, -region.top) {
+                            if (turned) with(WidgetTurn) { turned(lh) { skin.widget(this, f) } } else skin.widget(this, f)
+                        }
+                    }
                 }
                 img.asAndroidBitmap()
             }
@@ -177,10 +191,12 @@ class RetroWidget : GlanceAppWidget(errorUiLayout = R.layout.widget_preview) {
         }
     }
 
-    private fun render(skin: Skin, frame: WidgetFrame, w: Float, h: Float): Bitmap {
+    private fun render(skin: Skin, frame: WidgetFrame, w: Float, h: Float, turned: Boolean = false): Bitmap {
         val img = ImageBitmap(w.toInt().coerceAtLeast(1), h.toInt().coerceAtLeast(1))
-        CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(img), Size(w, h)) {
-            skin.widget(this, frame)
+        val lw = if (turned) h else w
+        val lh = if (turned) w else h
+        CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(img), Size(lw, lh)) {
+            if (turned) with(WidgetTurn) { turned(lh) { skin.widget(this, frame) } } else skin.widget(this, frame)
         }
         return img.asAndroidBitmap()
     }
@@ -287,6 +303,22 @@ object WidgetClock {
 
 class RetroWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = RetroWidget()
+}
+
+/**
+ * The same player, sized for the small outer screen of a flip phone. Samsung only lists a widget on the
+ * cover screen when its provider also carries the Flex Window declaration (see the manifest).
+ */
+class RetroCoverWidget : RetroWidget()
+
+class RetroCoverWidgetReceiver : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = RetroCoverWidget()
+}
+
+/** Redraws every placed widget: the home-screen one and the cover-screen one. */
+suspend fun updateAllRetroWidgets(context: Context) {
+    runCatching { RetroWidget().updateAll(context) }
+    runCatching { RetroCoverWidget().updateAll(context) }
 }
 
 class PlayPauseAction : ActionCallback {

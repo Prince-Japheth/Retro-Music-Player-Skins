@@ -47,7 +47,7 @@ class RetroDeckApp : Application() {
                 .distinctUntilChanged()
                 .debounce(250)
                 .collect {
-                    runCatching { RetroWidget().updateAll(this@RetroDeckApp) }
+                    com.retrodeck.app.widget.updateAllRetroWidgets(this@RetroDeckApp)
                 }
         }
         // Keep Android 15+ widget-picker preview synced to skin/colorway changes without burning rate limits.
@@ -88,7 +88,7 @@ class RetroDeckApp : Application() {
                         }
                         delay((nextAt - pos).coerceAtLeast(120))
                         WidgetClock.tick.value = SystemClock.elapsedRealtime() // makes the live widget re-render
-                        runCatching { RetroWidget().updateAll(this@RetroDeckApp) } // wakes it if its session had closed
+                        com.retrodeck.app.widget.updateAllRetroWidgets(this@RetroDeckApp) // wakes it if its session had closed
                     }
                 }
         }
@@ -98,7 +98,7 @@ class RetroDeckApp : Application() {
                 delay(15_000)
                 if (PlayerRepository.state.value.isPlaying) {
                     WidgetClock.tick.value = SystemClock.elapsedRealtime()
-                    runCatching { RetroWidget().updateAll(this@RetroDeckApp) }
+                    com.retrodeck.app.widget.updateAllRetroWidgets(this@RetroDeckApp)
                 }
             }
         }

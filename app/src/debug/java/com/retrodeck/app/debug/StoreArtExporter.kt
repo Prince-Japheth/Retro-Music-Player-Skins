@@ -78,11 +78,15 @@ class StoreArtExporter : Activity() {
                 }
                 for (v in skin.variants.indices) {
                     runCatching {
-                        val geo = skin.widgetLayout(w, h)
+                        // turn=true renders like the "Rotate widget" option: laid out sideways, turned a quarter turn
+                        val turn = intent.getBooleanExtra("turn", false) && h > w * 1.2f
+                        val lw = if (turn) h else w
+                        val lh = if (turn) w else h
+                        val geo = skin.widgetLayout(lw, lh)
                         val frame = WidgetFrame(if (skin.id == "dailyspin") paperNp else np, v, art, geo, t = 0.4f, timeMs = 440L, levels = levels, beatIndex = 1, phase = 0.3f)
                         val img = ImageBitmap(w.toInt(), h.toInt())
-                        CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(img), Size(w, h)) {
-                            skin.widget(this, frame)
+                        CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(img), Size(lw, lh)) {
+                            if (turn) with(com.retrodeck.app.widget.WidgetTurn) { turned(lh) { skin.widget(this, frame) } } else skin.widget(this, frame)
                         }
                         File(out, "widget_${skin.id}_$v.png").outputStream().use {
                             img.asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
