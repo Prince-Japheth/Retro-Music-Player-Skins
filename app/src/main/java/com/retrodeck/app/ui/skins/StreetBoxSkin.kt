@@ -134,6 +134,7 @@ private fun StreetBoxDevice(env: SkinEnv) {
     val np = env.np
     val body = SbVariants.pick(env.variant, env.custom)
     val clock = rememberMusicClock(np.isPlaying, spinUpSeconds = 0.25f)
+    val swap = rememberTapeSwap(np)
     val time = rememberFrameTime()
     val pos by rememberLivePositionState(np)
     DeviceBox {
@@ -142,7 +143,7 @@ private fun StreetBoxDevice(env: SkinEnv) {
         Canvas(Modifier.at(L.display)) { drawVfd(np, pos, clock, time.value) }
         Canvas(Modifier.at(L.deck)) {
             val local = Rect(L.tape.left - L.deck.left, L.tape.top - L.deck.top, L.tape.right - L.deck.left, L.tape.bottom - L.deck.top)
-            drawDoor(local, np, np.progress(), clock.t, env.rawArt)
+            drawDoor(local, np, np.progress(), clock.t, env.rawArt, swap)
         }
         L.speakers.forEach { c ->
             Canvas(Modifier.at(Rect(c, L.spR))) { drawWoofer(clock.beat(), clock.energy) }

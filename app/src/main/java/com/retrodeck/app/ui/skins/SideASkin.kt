@@ -201,6 +201,7 @@ private fun SideADevice(env: SkinEnv) {
     val look = saLook(env.variant, env.custom)
     val pos by rememberLivePositionState(np)
     val clock = rememberMusicClock(np.isPlaying, spinUpSeconds = 0.4f)
+    val swap = rememberTapeSwap(np)
     val d = LocalDensity.current
     val flags by com.retrodeck.app.SkinPrefs.flags.collectAsState()
     val classic = "sa_full" !in flags
@@ -243,7 +244,8 @@ private fun SideADevice(env: SkinEnv) {
                 Canvas(Modifier.at(Rect(0f, 0f, G.cw, G.ch))) { drawSaBody(G, look, np.isPlaying) }
                 Canvas(Modifier.at(G.window)) {
                     translate(-G.window.left, -G.window.top) {
-                        drawSaCassette(G, np, if (np.durationMs > 0) pos.toFloat() / np.durationMs else 0f, clock.t, env.rawArt)
+                        val prog = if (np.durationMs > 0) pos.toFloat() / np.durationMs else 0f
+                        swap.draw(this, G.window) { n -> drawSaCassette(G, n, if (n === np) prog else 0.9f, clock.t, env.rawArt) }
                         drawSaGlass(G, look)
                     }
                 }
@@ -593,6 +595,7 @@ private fun DrawScope.drawSaWheel(wr: Rect, offset: Float) {
 private fun DrawScope.drawSaCassette(G: SaGeo, np: NowPlaying, progress: Float, t: Float, raw: Boolean) {
     val bw = G.bw
     val c = G.cassette
+    val st = TapeStyles.of(np)
     // inside of the deck
     drawRect(Brush.verticalGradient(listOf(Color(0xFF17171A), Color(0xFF0C0C0E)), G.window.top, G.window.bottom), G.window.topLeft, G.window.size)
     // pressure pad side / heads hint on the left
@@ -600,7 +603,7 @@ private fun DrawScope.drawSaCassette(G: SaGeo, np: NowPlaying, progress: Float, 
     // shell
     val shell = rrect(c, bw * 0.018f)
     dropShadow(shell, Color.Black.copy(alpha = 0.8f), blur = bw * 0.014f, dx = bw * 0.004f, dy = bw * 0.006f)
-    drawPath(shell, Brush.horizontalGradient(listOf(Color(0xFF2C2C31), Color(0xFF1F1F23), Color(0xFF29292E)), c.left, c.right))
+    drawPath(shell, Brush.horizontalGradient(listOf(st.shellTop, st.shellMid, st.shellTop), c.left, c.right))
     drawPath(shell, Textures.grainBrush, alpha = 0.4f, blendMode = BlendMode.Overlay)
     // head-opening edge (left): trapezoid with capstan holes + the tape running across
     val trap = Path().apply {
@@ -615,13 +618,14 @@ private fun DrawScope.drawSaCassette(G: SaGeo, np: NowPlaying, progress: Float, 
     // ---- paper label
     val L = G.label
     val lp = rrect(L, bw * 0.01f)
-    drawPath(lp, Color(0xFFF3EBD8))
+    drawPath(lp, st.paper)
     drawPath(lp, Textures.fibreBrush, alpha = 0.28f, blendMode = BlendMode.Overlay)
-    // red stripes down the right edge + INDEX column
-    drawRect(Color(0xFFD7322A), Offset(L.right - L.width * 0.075f, L.top), Size(L.width * 0.035f, L.height))
-    drawRect(Color(0xFFE88A2A), Offset(L.right - L.width * 0.035f, L.top), Size(L.width * 0.02f, L.height))
+    drawTapePattern(st, L)
+    // stripes down the right edge + INDEX column
+    drawRect(st.stripeA, Offset(L.right - L.width * 0.075f, L.top), Size(L.width * 0.035f, L.height))
+    drawRect(st.stripeB, Offset(L.right - L.width * 0.035f, L.top), Size(L.width * 0.02f, L.height))
     rotate(-90f, Offset(L.right - L.width * 0.1f, L.bottom - L.height * 0.06f)) {
-        text("INDEX", L.right - L.width * 0.1f, L.bottom - L.height * 0.06f, L.width * 0.04f, Color(0xFFD7322A), Faces.sansBlack, spacing = 0.2f)
+        text("INDEX", L.right - L.width * 0.1f, L.bottom - L.height * 0.06f, L.width * 0.04f, st.stripeA, Faces.sansBlack, spacing = 0.2f)
     }
     // the cover, printed into the paper (or a glossy sticker when raw)
     val art = np.art?.asImageBitmap()
@@ -642,8 +646,8 @@ private fun DrawScope.drawSaCassette(G: SaGeo, np: NowPlaying, progress: Float, 
     // handwritten title / artist, running up the label's long side, on red rule lines
     val textTop = A.bottom + L.height * 0.03f
     val textBottom = L.bottom - L.height * 0.04f
-    val pen = Color(0xFF1B2A6B)
-    val ruleCol = Color(0xFFE2847A)
+    val pen = st.pen
+    val ruleCol = st.rule
     val col1 = A.left + A.width * 0.42f
     val col2 = A.left + A.width * 0.82f
     listOf(col1, col2).forEach { x -> drawLine(ruleCol, Offset(x + 1.5f, textTop), Offset(x + 1.5f, textBottom), 1.2f) }
@@ -656,8 +660,8 @@ private fun DrawScope.drawSaCassette(G: SaGeo, np: NowPlaying, progress: Float, 
         text(if (np.hasTrack) np.artist else "play something", col2 + L.height * 0.005f, textBottom - A.width * 0.04f, A.width * (if (G.compact) 0.27f else 0.22f), pen.copy(alpha = 0.85f), Faces.cursive, maxWidth = span * 0.98f)
     }
     // side mark + type, top of the right column
-    text("A", G.reelWin.center.x, L.top + L.height * 0.06f, L.width * 0.07f, Color(0xFF2B2B2B), Faces.sansBlack, Align.Center)
-    text("C-60", G.reelWin.center.x, L.bottom - L.height * 0.025f, L.width * 0.045f, Color(0xFF2B2B2B), Faces.sansBlack, Align.Center)
+    text("A", G.reelWin.center.x, L.top + L.height * 0.06f, L.width * 0.07f, st.ink, Faces.sansBlack, Align.Center)
+    text("C-60", G.reelWin.center.x, L.bottom - L.height * 0.025f, L.width * 0.045f, st.ink, Faces.sansBlack, Align.Center)
 
     // ---- reel window cut in the label
     val rw = G.reelWin

@@ -133,13 +133,14 @@ private fun WalkTapeDevice(env: SkinEnv) {
     val body = WtVariants.pick(env.variant, env.custom)
     val pos by rememberLivePositionState(np)
     val clock = rememberMusicClock(np.isPlaying, spinUpSeconds = 0.3f)
+    val swap = rememberTapeSwap(np)
     DeviceBox {
         val L = remember(w, h, env.form, safeTop, safeBottom) { wtLayout(this, env.form) }
         Canvas(Modifier.at(Rect(0f, 0f, w, h))) { drawWtShell(L, body) }
         // cassette + door glass (animated)
         Canvas(Modifier.at(L.door)) {
             val local = Rect(L.tape.left - L.door.left, L.tape.top - L.door.top, L.tape.right - L.door.left, L.tape.bottom - L.door.top)
-            drawDoor(local, np, if (np.durationMs > 0) pos.toFloat() / np.durationMs else 0f, clock.t, env.rawArt)
+            drawDoor(local, np, if (np.durationMs > 0) pos.toFloat() / np.durationMs else 0f, clock.t, env.rawArt, swap)
         }
         Canvas(Modifier.at(L.counter)) { drawCounter((pos / 1000) % 1000, (pos % 1000) / 1000f) }
         val labels = listOf("◀◀" to "REW", "▶" to "PLAY", "▶▶" to "FF", "■" to "STOP")
@@ -193,10 +194,11 @@ private fun DrawScope.drawWtShell(L: WtLayout, body: Color) {
 }
 
 /** The cassette seen through the smoked door window. [t] is music time (reels), [progress] moves tape between reels. */
-fun DrawScope.drawDoor(tape: Rect, np: NowPlaying, progress: Float, t: Float, raw: Boolean = false) {
+fun DrawScope.drawDoor(tape: Rect, np: NowPlaying, progress: Float, t: Float, raw: Boolean = false, swap: TapeSwap? = null) {
     // inside of the deck
     drawRect(Color(0xFF141416))
-    drawCassette(tape, np, progress, t, raw)
+    if (swap != null) swap.draw(this, Rect(Offset.Zero, size)) { n -> drawCassette(tape, n, if (n === np) progress else 0.9f, t, raw) }
+    else drawCassette(tape, np, progress, t, raw)
     // smoked window tint + reflections
     drawRect(Color(0xFF1A2130).copy(alpha = 0.28f))
     glassGlare(rrect(Rect(Offset.Zero, size), 0f), 1.4f)
@@ -215,20 +217,22 @@ fun DrawScope.drawCassette(r: Rect, np: NowPlaying, progress: Float, t: Float, r
     val w = r.width
     val h = r.height
     fun p(x: Float, y: Float) = Offset(r.left + w * x, r.top + h * y)
+    val st = TapeStyles.of(np)
     val shell = rrect(r, w * 0.03f)
     dropShadow(shell, Color.Black.copy(alpha = 0.7f), blur = w * 0.02f, dy = w * 0.01f)
-    drawPath(shell, Brush.verticalGradient(listOf(Color(0xFF34343A), Color(0xFF222226), Color(0xFF1A1A1D)), r.top, r.bottom))
+    drawPath(shell, Brush.verticalGradient(listOf(st.shellTop, st.shellMid, st.shellBottom), r.top, r.bottom))
     drawPath(shell, Textures.grainBrush, alpha = 0.4f, blendMode = BlendMode.Overlay)
     // label
     val label = Rect(p(0.055f, 0.06f), p(0.945f, 0.66f))
     val lp = rrect(label, w * 0.015f)
-    drawPath(lp, Color(0xFFF2E9D2))
+    drawPath(lp, st.paper)
     drawPath(lp, Textures.fibreBrush, alpha = 0.25f, blendMode = BlendMode.Overlay)
-    drawRect(Color(0xFFE8542F), Offset(label.left, label.top + label.height * 0.62f), Size(label.width, label.height * 0.07f))
-    drawRect(Color(0xFFF3A33A), Offset(label.left, label.top + label.height * 0.69f), Size(label.width, label.height * 0.05f))
+    drawTapePattern(st, label)
+    drawRect(st.stripeA, Offset(label.left, label.top + label.height * 0.62f), Size(label.width, label.height * 0.07f))
+    drawRect(st.stripeB, Offset(label.left, label.top + label.height * 0.69f), Size(label.width, label.height * 0.05f))
     for (i in 0..1) {
         val ly = label.top + label.height * (0.30f + i * 0.2f)
-        drawLine(Color(0xFF9DB4D9), Offset(label.left + w * 0.05f, ly), Offset(label.right - w * 0.05f, ly), 1.3f)
+        drawLine(st.rule, Offset(label.left + w * 0.05f, ly), Offset(label.right - w * 0.05f, ly), 1.3f)
     }
     // the album cover, printed onto the paper label (ink multiplied into the paper, a little faded)
     val art = np.art?.asImageBitmap()
@@ -251,9 +255,9 @@ fun DrawScope.drawCassette(r: Rect, np: NowPlaying, progress: Float, t: Float, r
         drawCircle(ink, rad * 0.2f, c)
     }
     val textRight = artRect.left - w * 0.02f
-    text("A", label.left + w * 0.025f, label.top + label.height * 0.25f, h * 0.11f, Color(0xFF2B2B2B), Faces.sansBlack)
-    text("C-90", artRect.right, artRect.bottom + label.height * 0.12f, h * 0.06f, Color(0xFF2B2B2B), Faces.sansBlack, Align.Right)
-    val pen = Color(0xFF1B2A6B)
+    text("A", label.left + w * 0.025f, label.top + label.height * 0.25f, h * 0.11f, st.ink, Faces.sansBlack)
+    text("C-90", artRect.right, artRect.bottom + label.height * 0.12f, h * 0.06f, st.ink, Faces.sansBlack, Align.Right)
+    val pen = st.pen
     val tMax = textRight - (label.left + w * 0.09f)
     text(if (np.hasTrack) np.title else "Mixtape Vol. 1", label.left + w * 0.09f, label.top + label.height * 0.28f, h * 0.12f, pen, Faces.cursive, maxWidth = tMax)
     text(if (np.hasTrack) np.artist else "play something", label.left + w * 0.09f, label.top + label.height * 0.48f, h * 0.085f, pen.copy(alpha = 0.85f), Faces.cursive, maxWidth = tMax)
