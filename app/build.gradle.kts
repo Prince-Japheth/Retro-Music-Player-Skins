@@ -71,6 +71,8 @@ dependencies {
     implementation("androidx.glance:glance-appwidget:1.1.1")
     implementation("androidx.media:media:1.7.0")
     implementation("com.google.android.play:review-ktx:2.0.2")
+    // review-ktx pulls in fragment 1.1.0, which Play Console flags as outdated
+    implementation("androidx.fragment:fragment:1.8.5")
     // the built-in player for songs stored on the phone
     implementation("androidx.media3:media3-exoplayer:1.5.1")
     implementation("androidx.media3:media3-session:1.5.1")
