@@ -5,6 +5,7 @@ import com.retrodeck.app.R
 import androidx.compose.ui.res.stringResource
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.Size
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -55,6 +56,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.retrodeck.app.media.LocalLibrary
 import com.retrodeck.app.media.LocalPlayer
 import com.retrodeck.app.media.NowPlaying
@@ -90,13 +92,21 @@ private val Muted = Color(0xFF8E93A0)
 
 /** Songs stored on the phone, played on RetroDeck's own player. */
 @Composable
-fun LibrarySheet(np: NowPlaying, onDismiss: () -> Unit) {
+fun LibrarySheet(np: NowPlaying, onConnect: (() -> Unit)? = null, onDismiss: () -> Unit) {
     val context = LocalContext.current
     var granted by remember { mutableStateOf(LocalLibrary.hasPermission(context)) }
     var refused by remember { mutableStateOf(false) }
+    var askedAt by remember { mutableStateOf(0L) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         granted = ok
-        refused = !ok
+        // Closing the question once is not a final no: only send people to settings when Android stopped asking,
+        // which shows as an answer that comes back at once, without any dialog.
+        refused = !ok && SystemClock.elapsedRealtime() - askedAt < 400
+    }
+    // switched on in the phone's settings meanwhile
+    LifecycleResumeEffect(Unit) {
+        if (LocalLibrary.hasPermission(context)) granted = true
+        onPauseOrDispose { }
     }
     var songs by remember { mutableStateOf<List<Song>?>(null) }
     LaunchedEffect(granted) {
@@ -135,14 +145,17 @@ fun LibrarySheet(np: NowPlaying, onDismiss: () -> Unit) {
             Txt(stringResource(R.string.library_subtitle), TextStyle(color = Muted, fontSize = 12.sp), Modifier.padding(top = 2.dp, bottom = 12.dp), maxLines = 2)
             when {
                 !granted -> AccessPrompt(refused) {
-                    if (!refused) ask.launch(LocalLibrary.permission)
+                    if (!refused) { askedAt = SystemClock.elapsedRealtime(); ask.launch(LocalLibrary.permission) }
                     else context.startActivity(
                         Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                     )
                 }
                 songs == null -> Note(stringResource(R.string.library_loading))
-                songs!!.isEmpty() -> Note(stringResource(R.string.library_empty))
+                songs!!.isEmpty() -> {
+                    Note(stringResource(R.string.library_empty))
+                    if (onConnect != null) PrimaryButton(stringResource(R.string.onboarding_allow), onConnect)
+                }
                 else -> {
                     SearchField(query) { query = it }
                     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
