@@ -6,13 +6,18 @@
     <string name="widget_description">Your current song in your RetroDeck skin</string>
 
     <!-- First run -->
-    <string name="onboarding_body">Allow notification access to show and control music playing in your other apps.</string>
-    <string name="onboarding_privacy">Only reads media playback, never your messages.</string>
-    <string name="onboarding_allow">Allow access</string>
+    <string name="onboarding_title">What do you want to play?</string>
+    <string name="onboarding_body">Connect the music app you already use, or play songs saved on this phone.</string>
+    <string name="onboarding_privacy">Android calls the connection "notification access". RetroDeck only uses it to see the song and press play, pause and skip. It never reads your messages.</string>
+    <string name="onboarding_allow">Connect my music app</string>
+    <string name="onboarding_look">Look around first</string>
+    <string name="widget_offer_title">Put it on your home screen</string>
+    <string name="widget_offer_body">Every device comes with a matching widget, with buttons that really play, pause and skip.</string>
+    <string name="widget_offer_add">Add the widget</string>
     <string name="onboarding_local">Play songs on this phone</string>
     <string name="audio_title">Live audio meters</string>
-    <string name="audio_body">Allow audio access so VU needles, EQ bars, and speakers move to the beat.</string>
-    <string name="audio_privacy">Nothing is recorded or saved.</string>
+    <string name="audio_body">Want the needles, EQ bars and speakers to move to the real beat? Android asks for the microphone permission for this.</string>
+    <string name="audio_privacy">RetroDeck follows the song playing on your phone. Nothing is recorded or saved.</string>
     <string name="allow">Allow</string>
     <string name="not_now">Not now</string>
     <string name="privacy_policy">Privacy policy</string>
