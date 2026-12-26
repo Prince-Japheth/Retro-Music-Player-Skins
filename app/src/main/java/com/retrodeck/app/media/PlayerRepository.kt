@@ -57,7 +57,7 @@ object PlayerRepository {
     internal fun setListenerConnected(connected: Boolean, context: Context? = null) {
         if (context != null) appContext = context.applicationContext
         _listenerConnected.value = connected
-        if (!connected) attach(null, null)
+        if (!connected) attach(own, own?.let { OWN_LABEL })
     }
 
     /**
@@ -66,8 +66,26 @@ object PlayerRepository {
      */
     internal fun attachOwn(context: Context, token: android.media.session.MediaSession.Token) {
         appContext = context.applicationContext
-        if (_listenerConnected.value) return
-        attach(MediaController(context.applicationContext, token), "RetroDeck")
+        own?.unregisterCallback(ownCallback)
+        own = MediaController(context.applicationContext, token).also { it.registerCallback(ownCallback, main) }
+        if (!_listenerConnected.value) attach(own, OWN_LABEL)
+    }
+
+    private const val OWN_LABEL = "RetroDeck"
+    private var own: MediaController? = null
+
+    /** Keeps the skins in step with our own player when there's no listener to do it (no notification access). */
+    private val ownCallback = object : MediaController.Callback() {
+        override fun onPlaybackStateChanged(state: PlaybackState?) = refresh()
+        override fun onMetadataChanged(metadata: MediaMetadata?) = refresh()
+        override fun onSessionDestroyed() {
+            own?.unregisterCallback(this)
+            own = null
+            if (!_listenerConnected.value) attach(null, null)
+        }
+        private fun refresh() {
+            if (!_listenerConnected.value) publishFrom(own, OWN_LABEL)
+        }
     }
 
     internal fun attach(controller: MediaController?, label: String?) {
