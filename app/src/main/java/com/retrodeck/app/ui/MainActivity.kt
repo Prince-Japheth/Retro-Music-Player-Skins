@@ -23,6 +23,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowInfoTracker
@@ -32,6 +33,9 @@ import com.retrodeck.app.media.MediaListenerService
 import com.retrodeck.app.media.PlayerRepository
 import com.retrodeck.app.ui.skins.Form
 import com.retrodeck.app.widget.RetroWidgetReceiver
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
@@ -84,10 +88,41 @@ class MainActivity : ComponentActivity() {
                 tabletop = tabletop,
                 accessGranted = accessGranted,
                 audioGranted = audioGranted,
-                onGrantAccess = { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) },
+                onGrantAccess = { openAccessSettings() },
                 onRequestAudio = { audioPermission.launch(Manifest.permission.RECORD_AUDIO) },
                 onAddWidget = if (AppWidgetManager.getInstance(this).isRequestPinAppWidgetSupported) ({ pinWidget() }) else null,
             )
+        }
+    }
+
+    private var accessWait: Job? = null
+
+    /**
+     * Opens Android's notification access switch, straight on RetroDeck's own page where the phone has one
+     * (Android 11+) instead of the list of every app, and comes back by itself once it is switched on.
+     */
+    private fun openAccessSettings() {
+        val listener = ComponentName(this, MediaListenerService::class.java)
+        val opened = Build.VERSION.SDK_INT >= 30 && runCatching {
+            startActivity(
+                Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+                    .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, listener.flattenToString()),
+            )
+        }.isSuccess
+        if (!opened) runCatching { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+        accessWait?.cancel()
+        if (MediaListenerService.isAccessGranted(this)) return
+        accessWait = lifecycleScope.launch {
+            repeat(240) {
+                delay(500)
+                if (MediaListenerService.isAccessGranted(this@MainActivity)) {
+                    // Android allows this while the settings page is open on top of RetroDeck, and blocks it otherwise
+                    if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                        startActivity(Intent(this@MainActivity, MainActivity::class.java))
+                    }
+                    return@launch
+                }
+            }
         }
     }
 
