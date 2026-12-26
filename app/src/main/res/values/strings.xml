@@ -8,7 +8,7 @@
     <!-- First run -->
     <string name="onboarding_title">What do you want to play?</string>
     <string name="onboarding_body">Connect the music app you already use, or play songs saved on this phone.</string>
-    <string name="onboarding_privacy">Android calls the connection "notification access". RetroDeck only uses it to see the song and press play, pause and skip. It never reads your messages.</string>
+    <string name="onboarding_privacy">Next, Android shows its standard warning about notifications. RetroDeck only uses this to see the song and press play, pause and skip. It never reads your messages.</string>
     <string name="onboarding_allow">Connect my music app</string>
     <string name="onboarding_look">Look around first</string>
     <string name="widget_offer_title">Put it on your home screen</string>
