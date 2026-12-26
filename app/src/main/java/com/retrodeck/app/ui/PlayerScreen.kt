@@ -144,9 +144,15 @@ fun PlayerScreen(
     browser.askPermission = { askMusic.launch(com.retrodeck.app.media.LocalLibrary.permission) }
     LaunchedEffect(skinId) { browser.close() }
     BackHandler(enabled = browser.isOpen && !pickerOpen && !libraryOpen) { browser.back() }
+    // Asked for when it's needed: on the first visit, and when Play is pressed with nothing to play yet
+    var connectOpen by rememberSaveable { mutableStateOf(false) }
+    val nothingToPlay by rememberUpdatedState(!accessGranted && !np.hasTrack)
     val actions = remember(context) {
         object : PlayerActions {
-            override fun playPause() = PlayerRepository.playPause(context)
+            override fun playPause() {
+                if (nothingToPlay && com.retrodeck.app.media.LastSource.get(context) == null) connectOpen = true
+                else PlayerRepository.playPause(context)
+            }
             override fun next() = PlayerRepository.next(context)
             override fun previous() = PlayerRepository.previous(context)
             override fun stop() = PlayerRepository.pause(context)
@@ -196,13 +202,24 @@ fun PlayerScreen(
         }
     }
 
-    // First-run flow: notification access → visualizer permission → this skin's tips.
+    // First-run flow: pick what to play (or just look around) → the widget → this skin's tips → live meters,
+    // and those only once a song is really playing.
+    val firstVisit = "welcomed" !in flags
+    val leaveWelcome = { connectOpen = false; SkinPrefs.setFlag("welcomed", true) }
+    val hasWidget = remember(flags) {
+        android.appwidget.AppWidgetManager.getInstance(context)
+            .getAppWidgetIds(android.content.ComponentName(context, com.retrodeck.app.widget.RetroWidgetReceiver::class.java)).isNotEmpty()
+    }
     when {
         pickerOpen || libraryOpen -> Unit
-        !accessGranted && !np.hasTrack -> Onboarding(onGrantAccess, onLibrary = { libraryOpen = true })
-        !audioGranted && "asked_audio" !in flags -> AudioPrompt(
-            onAllow = { SkinPrefs.setFlag("asked_audio", true); onRequestAudio() },
-            onSkip = { SkinPrefs.setFlag("asked_audio", true) },
+        !accessGranted && !np.hasTrack && (firstVisit || connectOpen) -> Onboarding(
+            onGrant = { leaveWelcome(); onGrantAccess() },
+            onLibrary = { leaveWelcome(); libraryOpen = true },
+            onLook = leaveWelcome,
+        )
+        onAddWidget != null && !firstVisit && "widget_offer" !in flags && !hasWidget -> WidgetOffer(
+            onAdd = { SkinPrefs.setFlag("widget_offer", true); onAddWidget() },
+            onSkip = { SkinPrefs.setFlag("widget_offer", true) },
         )
         "tips_v2_${skin.id}" !in flags -> {
             // Small one-at-a-time hints instead of the big tips card (TipsOverlay, switched off for now).
@@ -222,6 +239,10 @@ fun PlayerScreen(
                 }
             }
         }
+        !audioGranted && np.isPlaying && "asked_audio" !in flags -> AudioPrompt(
+            onAllow = { SkinPrefs.setFlag("asked_audio", true); onRequestAudio() },
+            onSkip = { SkinPrefs.setFlag("asked_audio", true) },
+        )
         // people who already saw the tips get a single pointer to the new music control
         "music_hint_${skin.id}" !in flags && musicAnchor != null && !browser.isOpen -> {
             CoachMarks("music_" + skin.id, listOf(musicAnchor!! to stringResource(R.string.hint_music))) {
@@ -252,7 +273,11 @@ fun PlayerScreen(
 
     AnimatedVisibility(libraryOpen, enter = fadeIn() + slideInVertically { it / 3 }, exit = fadeOut() + slideOutVertically { it / 3 }) {
         BackHandler { libraryOpen = false }
-        LibrarySheet(np, onDismiss = { libraryOpen = false })
+        LibrarySheet(
+            np,
+            onConnect = if (accessGranted) null else ({ libraryOpen = false; onGrantAccess() }),
+            onDismiss = { libraryOpen = false },
+        )
     }
 }
 
@@ -270,18 +295,20 @@ internal fun Chip(text: String, modifier: Modifier = Modifier, highlight: Boolea
 }
 
 @Composable
-private fun Card(content: @Composable () -> Unit) {
+private fun Card(scrim: Float = 0.72f, alignment: Alignment = Alignment.Center, onOutside: () -> Unit = {}, content: @Composable () -> Unit) {
     Box(
         Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.72f))
-            .clickable(remember { MutableInteractionSource() }, null) {}
+            .background(Color.Black.copy(alpha = scrim))
+            .clickable(remember { MutableInteractionSource() }, null, onClick = onOutside)
             .safeDrawingPadding()
             .padding(24.dp),
-        contentAlignment = Alignment.Center,
+        contentAlignment = alignment,
     ) {
         Column(
-            Modifier.widthIn(max = 420.dp).clip(RoundedCornerShape(24.dp)).background(Color(0xFF1C1D22)).padding(24.dp),
+            Modifier.widthIn(max = 420.dp).clip(RoundedCornerShape(24.dp)).background(Color(0xFF1C1D22))
+                .clickable(remember { MutableInteractionSource() }, null) {}
+                .verticalScroll(rememberScrollState()).padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) { content() }
     }
@@ -303,18 +330,35 @@ private val Body = TextStyle(color = Color(0xFFCFD2DA), fontSize = 15.sp, textAl
 private val Small = TextStyle(color = Color(0xFF8E93A0), fontSize = 13.sp, textAlign = TextAlign.Center, lineHeight = 18.sp)
 
 @Composable
-private fun Onboarding(onGrant: () -> Unit, onLibrary: () -> Unit) = Card {
-    Txt("RetroDeck", TextStyle(color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Black))
+private fun Onboarding(onGrant: () -> Unit, onLibrary: () -> Unit, onLook: () -> Unit) = Card(0.2f, Alignment.BottomCenter, onLook) {
+    BackHandler(onBack = onLook)
+    Txt(stringResource(R.string.onboarding_title), TextStyle(color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center), maxLines = 2)
     Spacer(Modifier.height(10.dp))
     Txt(stringResource(R.string.onboarding_body), Body, maxLines = 4)
     Spacer(Modifier.height(8.dp))
-    Txt(stringResource(R.string.onboarding_privacy), Small, maxLines = 3)
+    Txt(stringResource(R.string.onboarding_privacy), Small, maxLines = 6)
     Spacer(Modifier.height(6.dp))
     PrivacyLink()
     Spacer(Modifier.height(20.dp))
     PrimaryButton(stringResource(R.string.onboarding_allow), onGrant)
     Spacer(Modifier.height(10.dp))
     SecondaryButton(stringResource(R.string.onboarding_local), onLibrary)
+    Spacer(Modifier.height(4.dp))
+    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(onClick = onLook).padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
+        Txt(stringResource(R.string.onboarding_look), TextStyle(color = Color(0xFFCFD2DA), fontSize = 15.sp, fontWeight = FontWeight.SemiBold))
+    }
+}
+
+@Composable
+private fun WidgetOffer(onAdd: () -> Unit, onSkip: () -> Unit) = Card(0.2f, Alignment.BottomCenter, onSkip) {
+    BackHandler(onBack = onSkip)
+    Txt(stringResource(R.string.widget_offer_title), TextStyle(color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center), maxLines = 2)
+    Spacer(Modifier.height(10.dp))
+    Txt(stringResource(R.string.widget_offer_body), Body, maxLines = 4)
+    Spacer(Modifier.height(20.dp))
+    PrimaryButton(stringResource(R.string.widget_offer_add), onAdd)
+    Spacer(Modifier.height(10.dp))
+    SecondaryButton(stringResource(R.string.not_now), onSkip)
 }
 
 @Composable
